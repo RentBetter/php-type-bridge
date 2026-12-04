@@ -274,14 +274,19 @@ final class EndpointContractCollector
         [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
 
         // Read-only comes from the method, never from `destructive`: a write marked non-destructive
-        // still writes, and a client runs a read-only tool without asking.
-        $readOnly = $tool->readOnly ?? ('GET' === $httpMethod);
+        // still writes, and a client runs a read-only tool without asking. Only a route that declares
+        // GET is read-only by default: one that declares no method is called with GET, but answers
+        // every method, so nothing says it only reads.
+        $readOnly = $tool->readOnly ?? self::declaresGet($route);
         $destructive = $tool->destructive ?? !$readOnly;
         if ($readOnly && $destructive) {
             throw new RuntimeException(\sprintf(
-                'Endpoint "%s::%s" is exposed as an MCP tool that is both read-only and destructive: a tool that changes nothing destroys nothing. Drop one of the two on #[McpTool].',
+                'Endpoint "%s::%s" is exposed as an MCP tool that is both read-only and destructive: a tool that changes nothing destroys nothing. %s',
                 $method->getDeclaringClass()->getName(),
                 $method->getName(),
+                null === $tool->readOnly
+                    ? 'It is read-only because its route is a GET; set `readOnly: false` on #[McpTool] if it writes, or drop `destructive: true`.'
+                    : 'Drop `readOnly: true` or `destructive: true` from #[McpTool].',
             ));
         }
 
@@ -303,14 +308,24 @@ final class EndpointContractCollector
     }
 
     /**
+     * Whether the route declares GET as the method a call uses. A route that declares none is called
+     * with GET too, but answers every method, so it is not taken as one.
+     */
+    private static function declaresGet(?Route $route): bool
+    {
+        return 'GET' === ((null === $route ? [] : ControllerAttributeClassLoader::methodsFor($route))[0] ?? null);
+    }
+
+    /**
      * A tool name as words a person reads, for a tool whose #[McpTool] gives no title: split where
-     * the case turns lower to upper and at underscores, then sentence case. "ListAccountFeatures"
-     * and "list_account_features" both become "List account features". An acronym is lowered with
-     * the rest ("ListApiRequests" is "List api requests"), which is when to set the title by hand.
+     * the case turns lower to upper, where an acronym meets the next word, and at underscores,
+     * hyphens, dots and spaces, then sentence case. "ListAccountFeatures", "list_account_features"
+     * and "list-account.features" all become "List account features". An acronym is lowered with
+     * the rest ("ListAPIKeys" is "List api keys"), which is when to set the title by hand.
      */
     private static function titleFromName(string $name): string
     {
-        $words = preg_split('/(?<=[a-z0-9])(?=[A-Z])|[_\s]+/', $name, -1, \PREG_SPLIT_NO_EMPTY) ?: [$name];
+        $words = preg_split('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[-._\s]+/', $name, -1, \PREG_SPLIT_NO_EMPTY) ?: [$name];
 
         return ucfirst(strtolower(implode(' ', $words)));
     }

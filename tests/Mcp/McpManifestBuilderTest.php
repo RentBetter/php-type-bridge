@@ -283,6 +283,11 @@ final class McpManifestBuilderTest extends TestCase
 
         // Open is MCP's default; closed is a claim the endpoint makes.
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => false], $byName['RenameThing']['annotations']);
+
+        // A route that declares no method is called with GET, but answers every method: nothing
+        // says it only reads, so a client must ask before running it.
+        self::assertSame('GET', $byName['ArchiveThing']['method']);
+        self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => true], $byName['ArchiveThing']['annotations']);
     }
 
     public function testATitleIsTheToolNameInWordsUnlessTheToolGivesOne(): void
@@ -292,16 +297,28 @@ final class McpManifestBuilderTest extends TestCase
         self::assertSame('List things', $byName['ListThings']['title']);
         self::assertSame('Search things', $byName['SearchThings']['title']);
         self::assertSame('Email thing owner', $byName['email_thing_owner']['title']);
+        self::assertSame('List api keys for owner', $byName['ListAPIKeys.for-owner']['title']);
         self::assertSame('Rename a thing', $byName['RenameThing']['title']);
     }
 
-    public function testFailsWhenAToolIsBothReadOnlyAndDestructive(): void
+    public function testFailsWhenAGetToolIsMarkedDestructiveAndSaysWhyItIsReadOnly(): void
     {
         $srcDir = __DIR__ . '/../Fixture/ContradictoryMcpFixtures';
         $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('both read-only and destructive');
+        $this->expectExceptionMessageMatches('/both read-only and destructive.*because its route is a GET; set `readOnly: false`/');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
+    public function testFailsWhenAToolSaysItIsBothReadOnlyAndDestructive(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/ExplicitlyContradictoryMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/both read-only and destructive.*Drop `readOnly: true` or `destructive: true`/');
 
         (new EndpointContractCollector())->collect($srcDir, $responseIndex);
     }

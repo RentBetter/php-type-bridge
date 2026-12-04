@@ -60,6 +60,24 @@ final class ThingController
         throw new \LogicException('Fixture only.');
     }
 
+    /** A route that declares no method answers every one: called with GET, but not read-only. */
+    #[Route('/api/things/{id}/archive')]
+    #[ApiResponses([ThingResponse::class])]
+    #[McpTool(description: 'Archive a thing.')]
+    public function archiveThingAction(string $id): ThingResponse
+    {
+        throw new \LogicException('Fixture only.');
+    }
+
+    /** An acronym, a hyphen and a dot in a name. */
+    #[Route('/api/things/keys', methods: ['GET'])]
+    #[ApiResponses([ThingResponse::class])]
+    #[McpTool(name: 'ListAPIKeys.for-owner', description: 'List the API keys for a thing\'s owner.')]
+    public function listKeysAction(): ThingResponse
+    {
+        throw new \LogicException('Fixture only.');
+    }
+
     /** A snake_case name is split at its underscores. */
     #[Route('/api/things/{id}/email', methods: ['POST'])]
     #[ApiResponses([ThingResponse::class])]

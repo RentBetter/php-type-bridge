@@ -10,15 +10,15 @@ use PTGS\TypeBridge\Tests\Fixture\ContradictoryMcpFixtures\Things\Response\Thing
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * A tool that says it changes nothing and destroys something. Collection must fail rather than
- * publish hints a client can't act on.
+ * A GET tool marked destructive: read-only by its method, destructive by its attribute. Collection
+ * must fail rather than publish hints a client can't act on, and say where read-only came from.
  */
 final class ThingController
 {
-    #[Route('/api/things/search', methods: ['POST'])]
+    #[Route('/api/things/purge', methods: ['GET'])]
     #[ApiResponses([ThingResponse::class])]
-    #[McpTool(description: 'Search the things.', destructive: true, readOnly: true)]
-    public function searchThingsAction(): ThingResponse
+    #[McpTool(description: 'Purge the things.', destructive: true)]
+    public function purgeThingsAction(): ThingResponse
     {
         throw new \LogicException('Fixture only.');
     }

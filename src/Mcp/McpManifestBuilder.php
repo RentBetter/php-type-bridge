@@ -188,8 +188,9 @@ final class McpManifestBuilder
         $tool['description'] = $mcp->description;
         $tool['method'] = $mcp->httpMethod;
         $tool['path'] = $mcp->httpPath;
-        // MCP's own ToolAnnotations, every hint explicit: a runtime passes them through untouched,
-        // and a client that reads an absent hint as its spec default never has to.
+        // MCP's own ToolAnnotations, with the read-only, destructive and open-world hints always set:
+        // a runtime passes them through untouched, and a client never falls back to a spec default
+        // for any of the three.
         $tool['annotations'] = [
             'readOnlyHint' => $mcp->readOnly,
             'destructiveHint' => $mcp->destructive,

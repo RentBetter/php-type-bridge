@@ -32,10 +32,12 @@ final readonly class McpTool
      * @param string|null $title       What a client shows the person for this tool, in plain words.
      *                                 Defaults to the tool name split into words ("ListAccountFeatures"
      *                                 becomes "List account features"); set it where that reads wrong.
-     * @param bool|null   $readOnly    Override whether the tool changes nothing. A GET is read-only
-     *                                 by default and every other method is not; set true on a POST
-     *                                 that only reads, such as a search sent as a body. Never inferred
-     *                                 from `destructive`: a write that only adds still writes.
+     * @param bool|null   $readOnly    Override whether the tool changes nothing. A route that declares
+     *                                 GET is read-only by default; any other method is not, and nor
+     *                                 is a route that declares none, which answers every method. Set
+     *                                 true on a POST that only reads, such as a search sent as a body.
+     *                                 Never inferred from `destructive`: a write that only adds still
+     *                                 writes.
      * @param bool        $openWorld   Whether what the tool does or returns can cross the
      *                                 application's own edge, judged from the person's side rather
      *                                 than by where it runs. Open: it messages or publishes to a
