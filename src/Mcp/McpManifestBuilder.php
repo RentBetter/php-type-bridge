@@ -73,7 +73,9 @@ use stdClass;
  * binds, and a string what it must look like (`pattern`) — from its route requirement or its Regex
  * constraint, when that reads the same in JSON Schema's regex dialect. The HTTP method + path tell the runtime how to call the API, and `query` (when there are
  * any) names the arguments it sends in the query string whatever the method — a POST can take
- * query parameters as well as a body; `destructive` is the safety hint; `scopes` (when the project
+ * query parameters as well as a body; `title` is what a client shows the person, and `annotations`
+ * are MCP's ToolAnnotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), every one set
+ * explicitly from #[McpTool] and the method; `scopes` (when the project
  * configures a scope attribute) names the auth scopes the calling token must hold, letting the
  * runtime filter or annotate tools the caller cannot use. (Response output schemas are a later
  * increment — MCP `outputSchema` is optional.)
@@ -182,10 +184,17 @@ final class McpManifestBuilder
         \assert(null !== $mcp);
 
         $tool = ['name' => $mcp->name];
+        $tool['title'] = $mcp->title;
         $tool['description'] = $mcp->description;
         $tool['method'] = $mcp->httpMethod;
         $tool['path'] = $mcp->httpPath;
-        $tool['destructive'] = $mcp->destructive;
+        // MCP's own ToolAnnotations, every hint explicit: a runtime passes them through untouched,
+        // and a client that reads an absent hint as its spec default never has to.
+        $tool['annotations'] = [
+            'readOnlyHint' => $mcp->readOnly,
+            'destructiveHint' => $mcp->destructive,
+            'openWorldHint' => $mcp->openWorld,
+        ];
         if ([] !== $mcp->scopes) {
             $tool['scopes'] = $mcp->scopes;
         }

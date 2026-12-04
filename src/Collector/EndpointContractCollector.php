@@ -273,16 +273,46 @@ final class EndpointContractCollector
         $tool = $attributes[0]->newInstance();
         [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
 
+        // Read-only comes from the method, never from `destructive`: a write marked non-destructive
+        // still writes, and a client runs a read-only tool without asking.
+        $readOnly = $tool->readOnly ?? ('GET' === $httpMethod);
+        $destructive = $tool->destructive ?? !$readOnly;
+        if ($readOnly && $destructive) {
+            throw new RuntimeException(\sprintf(
+                'Endpoint "%s::%s" is exposed as an MCP tool that is both read-only and destructive: a tool that changes nothing destroys nothing. Drop one of the two on #[McpTool].',
+                $method->getDeclaringClass()->getName(),
+                $method->getName(),
+            ));
+        }
+
+        $name = $tool->name ?? $endpointName;
+
         return new CollectedMcpTool(
-            name: $tool->name ?? $endpointName,
+            name: $name,
             description: $this->resolveMcpDescription($method, $tool),
             httpMethod: $httpMethod,
             httpPath: $path,
-            destructive: $tool->destructive ?? ('GET' !== $httpMethod),
+            destructive: $destructive,
+            title: $this->text($tool->title) ?? self::titleFromName($name),
+            readOnly: $readOnly,
+            openWorld: $tool->openWorld,
             scopes: $this->resolveMcpScopes($method),
             unserved: $unserved,
             unreadable: $unreadable,
         );
+    }
+
+    /**
+     * A tool name as words a person reads, for a tool whose #[McpTool] gives no title: split where
+     * the case turns lower to upper and at underscores, then sentence case. "ListAccountFeatures"
+     * and "list_account_features" both become "List account features". An acronym is lowered with
+     * the rest ("ListApiRequests" is "List api requests"), which is when to set the title by hand.
+     */
+    private static function titleFromName(string $name): string
+    {
+        $words = preg_split('/(?<=[a-z0-9])(?=[A-Z])|[_\s]+/', $name, -1, \PREG_SPLIT_NO_EMPTY) ?: [$name];
+
+        return ucfirst(strtolower(implode(' ', $words)));
     }
 
     /**

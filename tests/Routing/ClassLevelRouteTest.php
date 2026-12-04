@@ -47,7 +47,7 @@ final class ClassLevelRouteTest extends TestCase
         $tool = $this->tools($config)['ArchiveNote'] ?? [];
 
         self::assertSame('POST', $tool['method'] ?? null);
-        self::assertTrue($tool['destructive'] ?? null);
+        self::assertTrue($tool['annotations']['destructiveHint'] ?? null);
         self::assertSame($prefix . '/notes/{id}/archive', $tool['path'] ?? null);
         self::assertSame(['id'], $tool['inputSchema']['required'] ?? null);
     }
@@ -71,7 +71,7 @@ final class ClassLevelRouteTest extends TestCase
         $tool = $this->tools($config)['RemoveListedNote'] ?? [];
 
         self::assertSame('DELETE', $tool['method'] ?? null);
-        self::assertTrue($tool['destructive'] ?? null);
+        self::assertTrue($tool['annotations']['destructiveHint'] ?? null);
         self::assertSame($prefix . '/listed-notes/{id}', $tool['path'] ?? null);
     }
 
@@ -82,7 +82,7 @@ final class ClassLevelRouteTest extends TestCase
         $tools = $this->tools($config);
 
         self::assertSame('DELETE', $tools['DeleteEnvNote']['method'] ?? null);
-        self::assertTrue($tools['DeleteEnvNote']['destructive'] ?? null);
+        self::assertTrue($tools['DeleteEnvNote']['annotations']['destructiveHint'] ?? null);
         self::assertSame($prefix . '/env-notes/{id}', $tools['DeleteEnvNote']['path'] ?? null);
         self::assertSame(['id'], $tools['DeleteEnvNote']['inputSchema']['required'] ?? null);
         self::assertSame('PUT', $tools['ProdLabel']['method'] ?? null);
