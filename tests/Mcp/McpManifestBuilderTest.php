@@ -324,6 +324,48 @@ final class McpManifestBuilderTest extends TestCase
         (new EndpointContractCollector())->collect($srcDir, $responseIndex);
     }
 
+    public function testFailsWhenAnOpenToolsReasonIsLeftBlank(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/BlankReasonMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('gives #[McpTool] a blank `openWorldReason`');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
+    public function testAClosedToolPublishesNoReasonEvenWhenOneIsCollected(): void
+    {
+        // The collector refuses the pair; a contract built some other way must not publish it either.
+        $contract = $this->toolContract('notifyThings');
+        $mcp = $contract->mcp;
+        self::assertNotNull($mcp);
+        $closed = new CollectedEndpointContract(
+            name: $contract->name,
+            domain: $contract->domain,
+            controllerClass: $contract->controllerClass,
+            methodName: $contract->methodName,
+            responses: $contract->responses,
+            mcp: new CollectedMcpTool(
+                name: $mcp->name,
+                description: $mcp->description,
+                httpMethod: $mcp->httpMethod,
+                httpPath: $mcp->httpPath,
+                destructive: $mcp->destructive,
+                title: $mcp->title,
+                readOnly: $mcp->readOnly,
+                openWorld: false,
+                openWorldReason: 'Texts the owner.',
+            ),
+        );
+
+        $tool = (new McpManifestBuilder())->build(['things' => [$closed]])['tools'][0];
+
+        self::assertFalse($tool['annotations']['openWorldHint']);
+        self::assertArrayNotHasKey('openWorldReason', $tool);
+    }
+
     public function testFailsWhenAGetToolIsMarkedDestructiveAndSaysWhyItIsReadOnly(): void
     {
         $srcDir = __DIR__ . '/../Fixture/ContradictoryMcpFixtures';

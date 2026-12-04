@@ -198,8 +198,9 @@ final class McpManifestBuilder
             'destructiveHint' => $mcp->destructive,
             'openWorldHint' => $mcp->openWorld,
         ];
-        // For the application's own reporting on its open tools; no MCP field, so no client gets it.
-        if (null !== $mcp->openWorldReason) {
+        // For the application's own reporting on its open tools. It is no MCP field, so a runtime has
+        // no reason to forward it to an MCP client; it means nothing on a closed tool.
+        if ($mcp->openWorld && null !== $mcp->openWorldReason) {
             $tool['openWorldReason'] = $mcp->openWorldReason;
         }
         if ([] !== $mcp->scopes) {
