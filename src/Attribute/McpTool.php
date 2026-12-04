@@ -46,10 +46,20 @@ final readonly class McpTool
      *                                 brings in content the application doesn't control (a web
      *                                 search, fetching a URL). Closed: it reads or changes the
      *                                 application's own data, however that data is hosted and
-     *                                 whatever processors work on it for the application. True by
+     *                                 whatever processors work on it for the application. An alert or
+     *                                 notice to the application's own team (a monitoring email, a
+     *                                 post to its own chat channel) is its own monitoring, not the
+     *                                 open world, so it leaves a tool closed. True by
      *                                 default, as MCP's own `openWorldHint` is, so a tool that
      *                                 reaches outside is never marked closed by omission: `false` is
      *                                 a claim the endpoint makes.
+     * @param string|null $openWorldReason What an open tool reaches outside, and how: for the
+     *                                 application's own reporting on its open tools. It goes in the
+     *                                 manifest as `openWorldReason`, so whoever may read the manifest
+     *                                 reads it, but it is no MCP field: a runtime forwards
+     *                                 `annotations`, not this, to an MCP client. A tool that gives
+     *                                 one is open: with `openWorld: false`, or left blank, it fails
+     *                                 collection.
      */
     public function __construct(
         public ?string $name = null,
@@ -58,5 +68,6 @@ final readonly class McpTool
         public ?string $title = null,
         public ?bool $readOnly = null,
         public bool $openWorld = true,
+        public ?string $openWorldReason = null,
     ) {}
 }

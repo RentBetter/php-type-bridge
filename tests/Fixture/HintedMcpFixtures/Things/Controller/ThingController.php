@@ -81,7 +81,7 @@ final class ThingController
     /** A snake_case name is split at its underscores. */
     #[Route('/api/things/{id}/email', methods: ['POST'])]
     #[ApiResponses([ThingResponse::class])]
-    #[McpTool(name: 'email_thing_owner', description: 'Email the thing\'s owner.')]
+    #[McpTool(name: 'email_thing_owner', description: 'Email the thing\'s owner.', openWorldReason: 'Emails the thing\'s owner.')]
     public function emailThingOwnerAction(string $id): ThingResponse
     {
         throw new \LogicException('Fixture only.');

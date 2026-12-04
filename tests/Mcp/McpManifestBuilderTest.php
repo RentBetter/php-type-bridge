@@ -301,6 +301,71 @@ final class McpManifestBuilderTest extends TestCase
         self::assertSame('Rename a thing', $byName['RenameThing']['title']);
     }
 
+    public function testAnOpenToolsReasonIsPublishedForReportingAndNowhereElse(): void
+    {
+        $byName = $this->hintedTools();
+
+        self::assertSame('Emails the thing\'s owner.', $byName['email_thing_owner']['openWorldReason']);
+        self::assertTrue($byName['email_thing_owner']['annotations']['openWorldHint']);
+        // No reason given, no key: an absent reason is not an empty one.
+        self::assertArrayNotHasKey('openWorldReason', $byName['ListThings']);
+        // It is no MCP annotation, so a runtime passing annotations through never sends it to a client.
+        self::assertArrayNotHasKey('openWorldReason', $byName['email_thing_owner']['annotations']);
+    }
+
+    public function testFailsWhenAClosedToolGivesAReasonItReachesOutside(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/ClosedWithReasonMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('gives #[McpTool] an `openWorldReason` but says `openWorld: false`');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
+    public function testFailsWhenAnOpenToolsReasonIsLeftBlank(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/BlankReasonMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('gives #[McpTool] a blank `openWorldReason`');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
+    public function testAClosedToolPublishesNoReasonEvenWhenOneIsCollected(): void
+    {
+        // The collector refuses the pair; a contract built some other way must not publish it either.
+        $contract = $this->toolContract('notifyThings');
+        $mcp = $contract->mcp;
+        self::assertNotNull($mcp);
+        $closed = new CollectedEndpointContract(
+            name: $contract->name,
+            domain: $contract->domain,
+            controllerClass: $contract->controllerClass,
+            methodName: $contract->methodName,
+            responses: $contract->responses,
+            mcp: new CollectedMcpTool(
+                name: $mcp->name,
+                description: $mcp->description,
+                httpMethod: $mcp->httpMethod,
+                httpPath: $mcp->httpPath,
+                destructive: $mcp->destructive,
+                title: $mcp->title,
+                readOnly: $mcp->readOnly,
+                openWorld: false,
+                openWorldReason: 'Texts the owner.',
+            ),
+        );
+
+        $tool = (new McpManifestBuilder())->build(['things' => [$closed]])['tools'][0];
+
+        self::assertFalse($tool['annotations']['openWorldHint']);
+        self::assertArrayNotHasKey('openWorldReason', $tool);
+    }
+
     public function testFailsWhenAGetToolIsMarkedDestructiveAndSaysWhyItIsReadOnly(): void
     {
         $srcDir = __DIR__ . '/../Fixture/ContradictoryMcpFixtures';

@@ -75,7 +75,9 @@ use stdClass;
  * any) names the arguments it sends in the query string whatever the method — a POST can take
  * query parameters as well as a body; `title` is what a client shows the person, and `annotations`
  * are MCP's ToolAnnotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), every one set
- * explicitly from #[McpTool] and the method; `scopes` (when the project
+ * explicitly from #[McpTool] and the method; `openWorldReason` (when #[McpTool] gives one) says
+ * what an open tool reaches outside, for the application's own reporting, and is no MCP field;
+ * `scopes` (when the project
  * configures a scope attribute) names the auth scopes the calling token must hold, letting the
  * runtime filter or annotate tools the caller cannot use. (Response output schemas are a later
  * increment — MCP `outputSchema` is optional.)
@@ -196,6 +198,11 @@ final class McpManifestBuilder
             'destructiveHint' => $mcp->destructive,
             'openWorldHint' => $mcp->openWorld,
         ];
+        // For the application's own reporting on its open tools. It is no MCP field, so a runtime has
+        // no reason to forward it to an MCP client; it means nothing on a closed tool.
+        if ($mcp->openWorld && null !== $mcp->openWorldReason) {
+            $tool['openWorldReason'] = $mcp->openWorldReason;
+        }
         if ([] !== $mcp->scopes) {
             $tool['scopes'] = $mcp->scopes;
         }

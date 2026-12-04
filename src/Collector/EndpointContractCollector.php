@@ -290,6 +290,22 @@ final class EndpointContractCollector
             ));
         }
 
+        $openWorldReason = $this->text($tool->openWorldReason);
+        if (null !== $tool->openWorldReason && null === $openWorldReason) {
+            throw new RuntimeException(\sprintf(
+                'Endpoint "%s::%s" gives #[McpTool] a blank `openWorldReason`: say what the tool reaches outside, or drop it.',
+                $method->getDeclaringClass()->getName(),
+                $method->getName(),
+            ));
+        }
+        if (null !== $openWorldReason && !$tool->openWorld) {
+            throw new RuntimeException(\sprintf(
+                'Endpoint "%s::%s" gives #[McpTool] an `openWorldReason` but says `openWorld: false`: a tool with a reason it reaches outside is open. Drop one of the two.',
+                $method->getDeclaringClass()->getName(),
+                $method->getName(),
+            ));
+        }
+
         $name = $tool->name ?? $endpointName;
 
         return new CollectedMcpTool(
@@ -304,6 +320,7 @@ final class EndpointContractCollector
             scopes: $this->resolveMcpScopes($method),
             unserved: $unserved,
             unreadable: $unreadable,
+            openWorldReason: $openWorldReason,
         );
     }
 
