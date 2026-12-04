@@ -53,6 +53,11 @@ final readonly class McpTool
      *                                 default, as MCP's own `openWorldHint` is, so a tool that
      *                                 reaches outside is never marked closed by omission: `false` is
      *                                 a claim the endpoint makes.
+     * @param string|null $openWorldReason What an open tool reaches outside, and how: for the
+     *                                 application's own reporting on its open tools. It goes in the
+     *                                 manifest as `openWorldReason` and is no MCP field, so a runtime
+     *                                 sends it to no client. A tool that gives one is open: with
+     *                                 `openWorld: false` it fails collection.
      */
     public function __construct(
         public ?string $name = null,
@@ -61,5 +66,6 @@ final readonly class McpTool
         public ?string $title = null,
         public ?bool $readOnly = null,
         public bool $openWorld = true,
+        public ?string $openWorldReason = null,
     ) {}
 }

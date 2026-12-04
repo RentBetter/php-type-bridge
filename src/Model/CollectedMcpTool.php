@@ -23,6 +23,8 @@ final readonly class CollectedMcpTool
      *        route does, does not
      * @param string|null  $unreadable why what the tool takes can't be read as far as describing it
      *        needs ({@see \PTGS\TypeBridge\Collector\UnreadableContract}): the manifest fails on it too
+     * @param string|null  $openWorldReason what an open tool reaches outside, as #[McpTool] says, for
+     *        the application's own reporting; null when it gives none
      */
     public function __construct(
         public string $name,
@@ -36,5 +38,6 @@ final readonly class CollectedMcpTool
         public array $scopes = [],
         public ?string $unserved = null,
         public ?string $unreadable = null,
+        public ?string $openWorldReason = null,
     ) {}
 }
