@@ -482,7 +482,7 @@ final class EndpointQueryTest extends TestCase
             methodName: $contract->methodName,
             responses: $contract->responses,
             request: $contract->request,
-            mcp: new CollectedMcpTool(name: $contract->name, description: 'A report.', httpMethod: $httpMethod, httpPath: '/api/reports', destructive: false),
+            mcp: new CollectedMcpTool(name: $contract->name, description: 'A report.', httpMethod: $httpMethod, httpPath: '/api/reports', destructive: false, title: 'A tool', readOnly: 'GET' === $httpMethod, openWorld: true),
         );
     }
 

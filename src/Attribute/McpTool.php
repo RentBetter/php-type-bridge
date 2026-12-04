@@ -25,12 +25,38 @@ final readonly class McpTool
      *                                 (the `mcpDescriptionAttribute` config), else the method's
      *                                 docblock summary; a tool with none fails generation. Set it
      *                                 only where the model needs different wording than the docs.
-     * @param bool|null   $destructive Override the method-derived safety hint (a non-GET method is
-     *                                 destructive by default; GET is read-only).
+     * @param bool|null   $destructive Override the method-derived safety hint (a tool that is not
+     *                                 read-only is destructive by default). Set false on a write
+     *                                 that only adds; a read-only tool can't be destructive, and
+     *                                 saying it is fails generation.
+     * @param string|null $title       What a client shows the person for this tool, in plain words.
+     *                                 Defaults to the tool name split into words ("ListAccountFeatures"
+     *                                 becomes "List account features"); set it where that reads wrong.
+     * @param bool|null   $readOnly    Override whether the tool changes nothing. A route that declares
+     *                                 GET is read-only by default; any other method is not, and nor
+     *                                 is a route that declares none, which answers every method. Set
+     *                                 true on a POST that only reads, such as a search sent as a body.
+     *                                 Never inferred from `destructive`: a write that only adds still
+     *                                 writes.
+     * @param bool        $openWorld   Whether what the tool does or returns can cross the
+     *                                 application's own edge, judged from the person's side rather
+     *                                 than by where it runs. Open: it messages or publishes to a
+     *                                 person or organisation (an email or SMS, a reply on a thread, a
+     *                                 listing on a third party's site, a payment instruction), or
+     *                                 brings in content the application doesn't control (a web
+     *                                 search, fetching a URL). Closed: it reads or changes the
+     *                                 application's own data, however that data is hosted and
+     *                                 whatever processors work on it for the application. True by
+     *                                 default, as MCP's own `openWorldHint` is, so a tool that
+     *                                 reaches outside is never marked closed by omission: `false` is
+     *                                 a claim the endpoint makes.
      */
     public function __construct(
         public ?string $name = null,
         public ?string $description = null,
         public ?bool $destructive = null,
+        public ?string $title = null,
+        public ?bool $readOnly = null,
+        public bool $openWorld = true,
     ) {}
 }
