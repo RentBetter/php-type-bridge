@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PTGS\TypeBridge\Tests\Fixture\NoRouteToolFixtures\Notes;
 
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 
 /**
@@ -13,7 +14,7 @@ use PTGS\TypeBridge\Attribute\McpTool;
 final class NoteController
 {
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'List notes.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'List notes.')]
     public function listNotesAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');

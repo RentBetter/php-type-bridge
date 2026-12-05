@@ -269,24 +269,29 @@ final class EndpointContractCollector
             return null;
         }
 
-        /** @var McpTool $tool */
-        $tool = $attributes[0]->newInstance();
-        [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
-
-        // Read-only comes from the method, never from `destructive`: a write marked non-destructive
-        // still writes, and a client runs a read-only tool without asking. Only a route that declares
-        // GET is read-only by default: one that declares no method is called with GET, but answers
-        // every method, so nothing says it only reads.
-        $readOnly = $tool->readOnly ?? self::declaresGet($route);
-        $destructive = $tool->destructive ?? !$readOnly;
-        if ($readOnly && $destructive) {
+        try {
+            /** @var McpTool $tool */
+            $tool = $attributes[0]->newInstance();
+        } catch (\Error $error) {
+            // An attribute written before `effect` and `openWorld` were required, or with a wrong
+            // argument, fails in PHP itself, naming the attribute class and not the endpoint.
             throw new RuntimeException(\sprintf(
-                'Endpoint "%s::%s" is exposed as an MCP tool that is both read-only and destructive: a tool that changes nothing destroys nothing. %s',
+                'Endpoint "%s::%s" has an #[McpTool] PHP can\'t build (%s). Every tool states `effect: McpEffect::ReadOnly|Additive|Destructive` and `openWorld: true|false`.',
                 $method->getDeclaringClass()->getName(),
                 $method->getName(),
-                null === $tool->readOnly
-                    ? 'It is read-only because its route is a GET; set `readOnly: false` on #[McpTool] if it writes, or drop `destructive: true`.'
-                    : 'Drop `readOnly: true` or `destructive: true` from #[McpTool].',
+                $error->getMessage(),
+            ), previous: $error);
+        }
+        [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
+
+        $refusal = $tool->effect->refusalFor(null === $route ? [] : ControllerAttributeClassLoader::methodsFor($route));
+        if (null !== $refusal) {
+            throw new RuntimeException(\sprintf(
+                'Endpoint "%s::%s" says `effect: McpEffect::%s` on its #[McpTool], but %s.',
+                $method->getDeclaringClass()->getName(),
+                $method->getName(),
+                $tool->effect->name,
+                $refusal,
             ));
         }
 
@@ -313,24 +318,14 @@ final class EndpointContractCollector
             description: $this->resolveMcpDescription($method, $tool),
             httpMethod: $httpMethod,
             httpPath: $path,
-            destructive: $destructive,
+            effect: $tool->effect,
             title: $this->text($tool->title) ?? self::titleFromName($name),
-            readOnly: $readOnly,
             openWorld: $tool->openWorld,
             scopes: $this->resolveMcpScopes($method),
             unserved: $unserved,
             unreadable: $unreadable,
             openWorldReason: $openWorldReason,
         );
-    }
-
-    /**
-     * Whether the route declares GET as the method a call uses. A route that declares none is called
-     * with GET too, but answers every method, so it is not taken as one.
-     */
-    private static function declaresGet(?Route $route): bool
-    {
-        return 'GET' === ((null === $route ? [] : ControllerAttributeClassLoader::methodsFor($route))[0] ?? null);
     }
 
     /**

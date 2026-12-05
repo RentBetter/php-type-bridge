@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PTGS\TypeBridge\Tests\Fixture\DescribedMcpFixtures\Ping\Controller;
 
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Tests\Fixture\DescribedMcpFixtures\Common\Spec\Api;
 use PTGS\TypeBridge\Tests\Fixture\DescribedMcpFixtures\Ping\Response\PingResponse;
@@ -27,7 +28,7 @@ final class PingController
      */
     #[Route('/api/pings/count', methods: ['GET'])]
     #[ApiResponses([PingResponse::class])]
-    #[McpTool]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true)]
     public function countPings(): PingResponse
     {
         throw new \LogicException('Fixture only.');
@@ -39,7 +40,7 @@ final class PingController
     #[Route('/api/pings', methods: ['GET'])]
     #[ApiResponses([PingResponse::class])]
     #[Api(['List the pings.', 'Newest first.'])]
-    #[McpTool]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true)]
     public function listPings(): PingResponse
     {
         throw new \LogicException('Fixture only.');
@@ -48,7 +49,7 @@ final class PingController
     #[Route('/api/pings/{id}', methods: ['GET'])]
     #[ApiResponses([PingResponse::class])]
     #[Api('Show one ping, per the API docs.')]
-    #[McpTool(description: 'Show one ping, per the tool.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'Show one ping, per the tool.')]
     public function showPing(): PingResponse
     {
         throw new \LogicException('Fixture only.');

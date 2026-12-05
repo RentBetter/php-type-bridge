@@ -74,8 +74,8 @@ use stdClass;
  * constraint, when that reads the same in JSON Schema's regex dialect. The HTTP method + path tell the runtime how to call the API, and `query` (when there are
  * any) names the arguments it sends in the query string whatever the method — a POST can take
  * query parameters as well as a body; `title` is what a client shows the person, and `annotations`
- * are MCP's ToolAnnotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), every one set
- * explicitly from #[McpTool] and the method; `openWorldReason` (when #[McpTool] gives one) says
+ * are MCP's ToolAnnotations (`readOnlyHint` and `destructiveHint` from the tool's `effect`, and
+ * `openWorldHint`), every one set from what #[McpTool] states; `openWorldReason` (when #[McpTool] gives one) says
  * what an open tool reaches outside, for the application's own reporting, and is no MCP field;
  * `scopes` (when the project
  * configures a scope attribute) names the auth scopes the calling token must hold, letting the
@@ -194,8 +194,8 @@ final class McpManifestBuilder
         // a runtime passes them through untouched, and a client never falls back to a spec default
         // for any of the three.
         $tool['annotations'] = [
-            'readOnlyHint' => $mcp->readOnly,
-            'destructiveHint' => $mcp->destructive,
+            'readOnlyHint' => $mcp->effect->isReadOnly(),
+            'destructiveHint' => $mcp->effect->isDestructive(),
             'openWorldHint' => $mcp->openWorld,
         ];
         // For the application's own reporting on its open tools. It is no MCP field, so a runtime has

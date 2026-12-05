@@ -15,6 +15,7 @@ use PTGS\TypeBridge\Model\CollectedEndpointContract;
 use PTGS\TypeBridge\Model\CollectedEndpointRequest;
 use PTGS\TypeBridge\Model\CollectedFormField;
 use PTGS\TypeBridge\Model\CollectedInputReference;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Model\CollectedMcpTool;
 use PTGS\TypeBridge\Model\CollectedPathParam;
 use PTGS\TypeBridge\Model\FailedBlank;
@@ -115,7 +116,7 @@ final class McpManifestBuilderTest extends TestCase
                     $this->scalarField('reason', $text, required: false),
                 ]),
             ),
-            mcp: new CollectedMcpTool(name: 'runCheck', description: 'Run a check.', httpMethod: 'POST', httpPath: '/checks/run', destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'runCheck', description: 'Run a check.', httpMethod: 'POST', httpPath: '/checks/run', effect: McpEffect::Additive, title: 'A tool', openWorld: true),
         );
 
         $tool = (new McpManifestBuilder())->build(['checks' => [$contract]])['tools'][0];
@@ -271,21 +272,21 @@ final class McpManifestBuilderTest extends TestCase
     {
         $byName = $this->hintedTools();
 
-        // Read-only comes from the method, and destructive is everything that isn't.
+        // Each effect maps to MCP's two hints: ReadOnly, Destructive, and Additive (neither).
         self::assertSame(['readOnlyHint' => true, 'destructiveHint' => false, 'openWorldHint' => true], $byName['ListThings']['annotations']);
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => true], $byName['RemoveThing']['annotations']);
 
-        // A write that only adds still writes: never read-only because it isn't destructive.
+        // A write that only adds still writes: not read-only, and not destructive either.
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => false, 'openWorldHint' => true], $byName['RunThing']['annotations']);
 
-        // A POST that only reads says so, and is then not destructive either.
+        // A POST that only reads says ReadOnly.
         self::assertSame(['readOnlyHint' => true, 'destructiveHint' => false, 'openWorldHint' => true], $byName['SearchThings']['annotations']);
 
-        // Open is MCP's default; closed is a claim the endpoint makes.
+        // Open or closed is what the endpoint states.
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => false], $byName['RenameThing']['annotations']);
 
-        // A route that declares no method is called with GET, but answers every method: nothing
-        // says it only reads, so a client must ask before running it.
+        // A route that declares no method is called with GET, but answers every method, so it may
+        // claim a write: GET-only-reads is enforced for a route that declares GET.
         self::assertSame('GET', $byName['ArchiveThing']['method']);
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => true], $byName['ArchiveThing']['annotations']);
     }
@@ -352,9 +353,8 @@ final class McpManifestBuilderTest extends TestCase
                 description: $mcp->description,
                 httpMethod: $mcp->httpMethod,
                 httpPath: $mcp->httpPath,
-                destructive: $mcp->destructive,
+                effect: $mcp->effect,
                 title: $mcp->title,
-                readOnly: $mcp->readOnly,
                 openWorld: false,
                 openWorldReason: 'Texts the owner.',
             ),
@@ -366,24 +366,24 @@ final class McpManifestBuilderTest extends TestCase
         self::assertArrayNotHasKey('openWorldReason', $tool);
     }
 
-    public function testFailsWhenAGetToolIsMarkedDestructiveAndSaysWhyItIsReadOnly(): void
+    public function testAToolWrittenWithoutItsEffectFailsNamingItsEndpoint(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/UnstatedEffectMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/Endpoint ".*PingController::pingAction" has an #\\[McpTool\\] PHP can\'t build .*Every tool states `effect:/');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
+    public function testFailsWhenAGetToolSaysItDoesAnythingButRead(): void
     {
         $srcDir = __DIR__ . '/../Fixture/ContradictoryMcpFixtures';
         $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/both read-only and destructive.*because its route is a GET; set `readOnly: false`/');
-
-        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
-    }
-
-    public function testFailsWhenAToolSaysItIsBothReadOnlyAndDestructive(): void
-    {
-        $srcDir = __DIR__ . '/../Fixture/ExplicitlyContradictoryMcpFixtures';
-        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
-
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/both read-only and destructive.*Drop `readOnly: true` or `destructive: true`/');
+        $this->expectExceptionMessageMatches('/says `effect: McpEffect::Destructive` on its #\\[McpTool\\], but a route answering only GET only reads/');
 
         (new EndpointContractCollector())->collect($srcDir, $responseIndex);
     }
@@ -580,9 +580,8 @@ final class McpManifestBuilderTest extends TestCase
                 description: 'Record a verdict.',
                 httpMethod: 'POST',
                 httpPath: '/checks/verdicts',
-                destructive: true,
+                effect: McpEffect::Destructive,
                 title: 'A tool',
-                readOnly: false,
                 openWorld: true,
             ),
         );
@@ -721,9 +720,8 @@ final class McpManifestBuilderTest extends TestCase
                 description: 'The projects.',
                 httpMethod: 'GET',
                 httpPath: '/projects',
-                destructive: false,
+                effect: McpEffect::ReadOnly,
                 title: 'A tool',
-                readOnly: true,
                 openWorld: true,
             ),
         );
@@ -764,9 +762,8 @@ final class McpManifestBuilderTest extends TestCase
                 description: 'Enable or disable a feature for an account.',
                 httpMethod: 'PUT',
                 httpPath: '/admin/accounts/{accountId}/features/{feature}',
-                destructive: true,
+                effect: McpEffect::Destructive,
                 title: 'Switch an account feature',
-                readOnly: false,
                 openWorld: false,
                 scopes: ['admin:features:write'],
             ),
@@ -786,9 +783,8 @@ final class McpManifestBuilderTest extends TestCase
                 description: ucfirst($name) . '.',
                 httpMethod: 'GET',
                 httpPath: '/' . $name,
-                destructive: false,
+                effect: McpEffect::ReadOnly,
                 title: 'A tool',
-                readOnly: true,
                 openWorld: true,
             ),
         );
@@ -828,7 +824,7 @@ final class McpManifestBuilderTest extends TestCase
                     $this->scalarField('name', $text, required: false),
                 ]),
             ),
-            mcp: new CollectedMcpTool(name: 'listThings', description: 'List things.', httpMethod: 'GET', httpPath: '/things', destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'listThings', description: 'List things.', httpMethod: 'GET', httpPath: '/things', effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
         );
 
         $tool = (new McpManifestBuilder(new IncludeConvention(query: ['include' => 'Opt-in parts.', 'expand' => 'Records in place.'])))->build(['misc' => [$contract]])['tools'][0];
@@ -1796,7 +1792,7 @@ final class McpManifestBuilderTest extends TestCase
             methodName: '__invoke',
             responses: [],
             request: new CollectedEndpointRequest(body: new CollectedInputReference(null, 'App\\RefInput', 'RefInput', 'refs', [$ref], new ShapeType([]))),
-            mcp: new CollectedMcpTool(name: 'saveRef', description: 'Save a ref.', httpMethod: 'PUT', httpPath: '/refs', destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveRef', description: 'Save a ref.', httpMethod: 'PUT', httpPath: '/refs', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $schema = (new McpManifestBuilder(typeAliases: ['Id' => 'Uuid', 'Uuid' => 'string', 'Num' => 'number', 'Flag' => 'boolean']))->build(['refs' => [$endpoint]])['tools'][0]['inputSchema']['properties']['ref'];
@@ -1908,7 +1904,7 @@ final class McpManifestBuilderTest extends TestCase
             methodName: '__invoke',
             responses: [$this->response(200)],
             request: new CollectedEndpointRequest(body: new CollectedInputReference(null, 'App\\ThingData', 'ThingData', 'things', [$include], $this->shape('array{include?: int}'))),
-            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'POST', httpPath: '/things', destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'POST', httpPath: '/things', effect: McpEffect::Additive, title: 'A tool', openWorld: true),
         );
 
         $tool = (new McpManifestBuilder(new IncludeConvention(query: ['include' => 'Opt-in parts.'])))->build(['things' => [$contract]])['tools'][0];
@@ -1930,7 +1926,7 @@ final class McpManifestBuilderTest extends TestCase
                 body: new CollectedInputReference(null, 'App\\NoteData', 'NoteData', 'notes', [$id], $this->shape('array{id: string}')),
                 pathParams: [new CollectedPathParam('id', 'string')],
             ),
-            mcp: new CollectedMcpTool(name: 'renameNote', description: 'Rename a note.', httpMethod: 'PUT', httpPath: '/notes/{id}', destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'renameNote', description: 'Rename a note.', httpMethod: 'PUT', httpPath: '/notes/{id}', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $schema = (new McpManifestBuilder())->build(['notes' => [$endpoint]])['tools'][0]['inputSchema'];
@@ -1948,7 +1944,7 @@ final class McpManifestBuilderTest extends TestCase
             methodName: '__invoke',
             responses: [$this->response(200)],
             request: new CollectedEndpointRequest(pathParams: [new CollectedPathParam('expand', 'string')]),
-            mcp: new CollectedMcpTool(name: 'showThing', description: 'Show a thing.', httpMethod: 'GET', httpPath: '/things/{expand}', destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'showThing', description: 'Show a thing.', httpMethod: 'GET', httpPath: '/things/{expand}', effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
         );
 
         $tool = (new McpManifestBuilder(new IncludeConvention(query: ['include' => 'Opt-in parts.', 'expand' => 'Records in place.'])))->build(['things' => [$contract]])['tools'][0];
@@ -1983,7 +1979,7 @@ final class McpManifestBuilderTest extends TestCase
                 methodName: '__invoke',
                 responses: [],
                 request: new CollectedEndpointRequest(body: new CollectedInputReference(null, 'App\\ProductData', 'ProductData', 'products', [$name], new ShapeType([new ShapeField('name', new ScalarType('string'), optional: true)]))),
-                mcp: new CollectedMcpTool(name: 'saveProduct', description: 'Save a product.', httpMethod: $method, httpPath: '/products', destructive: false, title: 'A tool', readOnly: 'GET' === $method, openWorld: true),
+                mcp: new CollectedMcpTool(name: 'saveProduct', description: 'Save a product.', httpMethod: $method, httpPath: '/products', effect: 'GET' === $method ? McpEffect::ReadOnly : McpEffect::Additive, title: 'A tool', openWorld: true),
             );
 
             return (new McpManifestBuilder(clearMissing: $clearMissing))->build(['products' => [$endpoint]])['tools'][0]['inputSchema']['required'] ?? null;
@@ -2009,7 +2005,7 @@ final class McpManifestBuilderTest extends TestCase
                 methodName: '__invoke',
                 responses: [],
                 request: new CollectedEndpointRequest(query: new CollectedInputReference(null, 'App\\ProductFilter', 'ProductFilter', 'products', [$status], new ShapeType([new ShapeField('status', new ScalarType('string'), optional: true)]))),
-                mcp: new CollectedMcpTool(name: 'listProducts', description: 'List products.', httpMethod: 'GET', httpPath: '/products', destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+                mcp: new CollectedMcpTool(name: 'listProducts', description: 'List products.', httpMethod: 'GET', httpPath: '/products', effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
             );
 
             return (new McpManifestBuilder(clearMissing: $clearMissing))->build(['products' => [$endpoint]])['tools'][0]['inputSchema']['required'] ?? null;
@@ -2035,7 +2031,7 @@ final class McpManifestBuilderTest extends TestCase
                 new ShapeField('owner', new UnionType([new NameRefType('UuidStr'), new ShapeType([new ShapeField('name', new ScalarType('string'), optional: false)])]), optional: true),
                 new ShapeField('on', new NameRefType('Flag'), optional: true),
             ]))),
-            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'PUT', httpPath: '/things', destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'PUT', httpPath: '/things', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $properties = (new McpManifestBuilder(typeAliases: ['UuidStr' => 'string', 'Flag' => 'boolean']))->build(['things' => [$endpoint]])['tools'][0]['inputSchema']['properties'];
@@ -2151,7 +2147,7 @@ final class McpManifestBuilderTest extends TestCase
             request: new CollectedEndpointRequest(
                 query: new CollectedInputReference(null, 'App\\TaskFilterData', 'TaskFilterData', 'tasks', [$product], $this->shape('array{product?: string}'), $this->shape('array{product: string}')),
             ),
-            mcp: new CollectedMcpTool(name: 'listTasks', description: 'The tasks.', httpMethod: 'GET', httpPath: '/tasks', destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'listTasks', description: 'The tasks.', httpMethod: 'GET', httpPath: '/tasks', effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
         );
 
         self::assertSame(['product'], (new McpManifestBuilder())->build(['tasks' => [$endpoint]])['tools'][0]['inputSchema']['required'] ?? []);
@@ -2172,7 +2168,7 @@ final class McpManifestBuilderTest extends TestCase
             request: new CollectedEndpointRequest(
                 body: new CollectedInputReference(null, 'App\\TaskData', 'TaskData', 'tasks', [$description], $this->shape('array{description?: string|null}'), $this->shape('array{description?: string}')),
             ),
-            mcp: new CollectedMcpTool(name: 'saveTask', description: 'Save a task.', httpMethod: 'PUT', httpPath: '/tasks', destructive: true, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveTask', description: 'Save a task.', httpMethod: 'PUT', httpPath: '/tasks', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $schema = (new McpManifestBuilder())->build(['tasks' => [$endpoint]])['tools'][0]['inputSchema'];
@@ -2384,7 +2380,7 @@ final class McpManifestBuilderTest extends TestCase
             methodName: '__invoke',
             responses: [],
             request: new CollectedEndpointRequest(pathParams: $params),
-            mcp: new CollectedMcpTool(name: 'showThing', description: 'A thing.', httpMethod: 'GET', httpPath: '/things/' . implode('/', array_map(static fn (CollectedPathParam $param): string => '{' . $param->name . '}', $params)), destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'showThing', description: 'A thing.', httpMethod: 'GET', httpPath: '/things/' . implode('/', array_map(static fn (CollectedPathParam $param): string => '{' . $param->name . '}', $params)), effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
         );
 
         return (new McpManifestBuilder())->build(['things' => [$endpoint]])['tools'][0]['inputSchema']['properties'];
@@ -2438,7 +2434,7 @@ final class McpManifestBuilderTest extends TestCase
             request: new CollectedEndpointRequest(
                 query: new CollectedInputReference(null, 'App\\TaskFilterData', 'TaskFilterData', 'tasks', $fields, $contract),
             ),
-            mcp: new CollectedMcpTool(name: 'listTasks', description: 'The tasks.', httpMethod: 'GET', httpPath: '/tasks', destructive: false, title: 'A tool', readOnly: true, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'listTasks', description: 'The tasks.', httpMethod: 'GET', httpPath: '/tasks', effect: McpEffect::ReadOnly, title: 'A tool', openWorld: true),
         );
 
         return (new McpManifestBuilder())->build(['tasks' => [$endpoint]])['tools'][0];
@@ -2465,7 +2461,7 @@ final class McpManifestBuilderTest extends TestCase
             request: new CollectedEndpointRequest(
                 body: new CollectedInputReference(null, 'App\\ProjectData', 'ProjectData', 'projects', $fields, $contract),
             ),
-            mcp: new CollectedMcpTool(name: 'saveProject', description: 'Save a project.', httpMethod: $httpMethod, httpPath: '/projects', destructive: true, title: 'A tool', readOnly: 'GET' === $httpMethod, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveProject', description: 'Save a project.', httpMethod: $httpMethod, httpPath: '/projects', effect: 'GET' === $httpMethod ? McpEffect::ReadOnly : McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         return (new McpManifestBuilder(clearMissing: $clearMissing, typeAliases: $typeAliases))->build(['projects' => [$endpoint]])['tools'][0];
@@ -2494,7 +2490,7 @@ final class McpManifestBuilderTest extends TestCase
                 body: new CollectedInputReference(null, 'App\\ThingData', 'ThingData', 'things', $bodyFields, $bodyContract),
                 pathParams: [] === $pathParams ? null : $pathParams,
             ),
-            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'POST', httpPath: '/things/' . implode('/', array_map(static fn (CollectedPathParam $param): string => '{' . $param->name . '}', $pathParams)), destructive: false, title: 'A tool', readOnly: false, openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'POST', httpPath: '/things/' . implode('/', array_map(static fn (CollectedPathParam $param): string => '{' . $param->name . '}', $pathParams)), effect: McpEffect::Additive, title: 'A tool', openWorld: true),
         );
 
         $tool = (new McpManifestBuilder())->build(['things' => [$endpoint]])['tools'][0];
