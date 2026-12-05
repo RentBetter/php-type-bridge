@@ -7,6 +7,7 @@ namespace PTGS\TypeBridge\Collector;
 use LogicException;
 use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Emitter\ClassTypeResolver;
 use PTGS\TypeBridge\Emitter\EmitterRegistry;
@@ -273,20 +274,14 @@ final class EndpointContractCollector
         $tool = $attributes[0]->newInstance();
         [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
 
-        // Read-only comes from the method, never from `destructive`: a write marked non-destructive
-        // still writes, and a client runs a read-only tool without asking. Only a route that declares
-        // GET is read-only by default: one that declares no method is called with GET, but answers
-        // every method, so nothing says it only reads.
-        $readOnly = $tool->readOnly ?? self::declaresGet($route);
-        $destructive = $tool->destructive ?? !$readOnly;
-        if ($readOnly && $destructive) {
+        // A GET only reads, so a tool behind one is ReadOnly. A route that declares no method answers
+        // every one, so it may claim any effect; so may a POST, which a query in the body is.
+        if (self::declaresGet($route) && McpEffect::ReadOnly !== $tool->effect) {
             throw new RuntimeException(\sprintf(
-                'Endpoint "%s::%s" is exposed as an MCP tool that is both read-only and destructive: a tool that changes nothing destroys nothing. %s',
+                'Endpoint "%s::%s" is a GET, which only reads, but its #[McpTool] says `effect: McpEffect::%s`. A GET tool is McpEffect::ReadOnly; a tool that writes takes a method that does.',
                 $method->getDeclaringClass()->getName(),
                 $method->getName(),
-                null === $tool->readOnly
-                    ? 'It is read-only because its route is a GET; set `readOnly: false` on #[McpTool] if it writes, or drop `destructive: true`.'
-                    : 'Drop `readOnly: true` or `destructive: true` from #[McpTool].',
+                $tool->effect->name,
             ));
         }
 
@@ -313,9 +308,8 @@ final class EndpointContractCollector
             description: $this->resolveMcpDescription($method, $tool),
             httpMethod: $httpMethod,
             httpPath: $path,
-            destructive: $destructive,
+            effect: $tool->effect,
             title: $this->text($tool->title) ?? self::titleFromName($name),
-            readOnly: $readOnly,
             openWorld: $tool->openWorld,
             scopes: $this->resolveMcpScopes($method),
             unserved: $unserved,

@@ -6,6 +6,7 @@ namespace PTGS\TypeBridge\Tests\Fixture\SharedOpaqueAliasFixtures\Prices\Control
 
 use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Tests\Fixture\SharedOpaqueAliasFixtures\Prices\Form\ListPricesType;
 use PTGS\TypeBridge\Tests\Fixture\SharedOpaqueAliasFixtures\Prices\Form\PickPricesType;
@@ -28,7 +29,7 @@ final class PriceController
     #[Route('/api/prices/pick', methods: ['GET'])]
     #[ApiRequest(query: PickPricesType::class)]
     #[ApiResponses([PricesResponse::class])]
-    #[McpTool(description: 'Pick prices.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'Pick prices.')]
     public function pickPrices(): PricesResponse
     {
         throw new \LogicException('Fixture only.');

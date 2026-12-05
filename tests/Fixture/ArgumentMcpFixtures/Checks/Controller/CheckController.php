@@ -6,6 +6,7 @@ namespace PTGS\TypeBridge\Tests\Fixture\ArgumentMcpFixtures\Checks\Controller;
 
 use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Tests\Fixture\ArgumentMcpFixtures\Checks\Form\ListChecksFilterType;
 use PTGS\TypeBridge\Tests\Fixture\ArgumentMcpFixtures\Checks\Form\RecordVerdictType;
@@ -21,7 +22,7 @@ final class CheckController
     #[Route('/api/checks', methods: ['GET'])]
     #[ApiRequest(query: ListChecksFilterType::class)]
     #[ApiResponses([CheckResponse::class])]
-    #[McpTool(description: 'List the checks.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'List the checks.')]
     public function listChecks(): CheckResponse
     {
         throw new \LogicException('Fixture only.');
@@ -30,7 +31,7 @@ final class CheckController
     #[Route('/api/checks/verdicts', methods: ['POST'])]
     #[ApiRequest(body: RecordVerdictType::class)]
     #[ApiResponses([CheckResponse::class])]
-    #[McpTool(description: 'Record a verdict.')]
+    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Record a verdict.')]
     public function recordVerdict(): CheckResponse
     {
         throw new \LogicException('Fixture only.');

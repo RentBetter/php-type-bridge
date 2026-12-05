@@ -14,6 +14,7 @@ use PTGS\TypeBridge\Emitter\TypeScriptEmitter;
 use PTGS\TypeBridge\Mcp\McpManifestBuilder;
 use PTGS\TypeBridge\Mcp\McpManifestGenerator;
 use PTGS\TypeBridge\Model\CollectedEndpointContract;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Model\CollectedMcpTool;
 use PTGS\TypeBridge\Parser\ShapeField;
 use PTGS\TypeBridge\Parser\ShapeType;
@@ -482,7 +483,7 @@ final class EndpointQueryTest extends TestCase
             methodName: $contract->methodName,
             responses: $contract->responses,
             request: $contract->request,
-            mcp: new CollectedMcpTool(name: $contract->name, description: 'A report.', httpMethod: $httpMethod, httpPath: '/api/reports', destructive: false, title: 'A tool', readOnly: 'GET' === $httpMethod, openWorld: true),
+            mcp: new CollectedMcpTool(name: $contract->name, description: 'A report.', httpMethod: $httpMethod, httpPath: '/api/reports', effect: 'GET' === $httpMethod ? McpEffect::ReadOnly : McpEffect::Additive, title: 'A tool', openWorld: true),
         );
     }
 

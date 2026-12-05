@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace PTGS\TypeBridge\Model;
 
+use PTGS\TypeBridge\Attribute\McpEffect;
+
 /**
  * The resolved MCP-tool facet of an endpoint contract: present only when the controller method
- * carries #[McpTool]. Name, description, title and the readOnly/destructive/openWorld hints are the
- * resolved values (attribute overrides applied, defaults filled in — a description always resolves,
- * from the attribute, the project's documentation attribute or the docblock; a title from the
- * attribute or the name; readOnly from the method); httpMethod comes from #[Route], httpPath
+ * carries #[McpTool]. Name, description and title are the resolved values (attribute overrides
+ * applied, defaults filled in — a description always resolves, from the attribute, the project's
+ * documentation attribute or the docblock; a title from the attribute or the name); the effect and
+ * openWorld are as the attribute states them; httpMethod comes from #[Route], httpPath
  * from the router when the collector has one (the served path, prefixes included) and from
  * #[Route] otherwise; scopes are the auth-scope values read from the project's scope attribute
  * (empty when the project does not configure one).
@@ -31,9 +33,8 @@ final readonly class CollectedMcpTool
         public string $description,
         public string $httpMethod,
         public string $httpPath,
-        public bool $destructive,
+        public McpEffect $effect,
         public string $title,
-        public bool $readOnly,
         public bool $openWorld,
         public array $scopes = [],
         public ?string $unserved = null,

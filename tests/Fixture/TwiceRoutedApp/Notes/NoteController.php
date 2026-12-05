@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PTGS\TypeBridge\Tests\Fixture\TwiceRoutedApp\Notes;
 
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -18,7 +19,7 @@ final class NoteController
     #[Route('/notes/{id}', requirements: ['id' => '[0-9]+'], methods: ['GET'])]
     #[Route('/v1/notes/{id}', methods: ['GET'], priority: 1)]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'A note.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'A note.')]
     public function showNoteAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');
@@ -31,7 +32,7 @@ final class NoteController
     #[Route('/pages/{page<[0-9]+>}/{slug?intro}', methods: ['GET'])]
     #[Route('/legacy/pages/{page}/{slug}', methods: ['GET'], priority: 1)]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'A page.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'A page.')]
     public function showPageAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');
@@ -42,7 +43,7 @@ final class NoteController
      */
     #[Route('/notes/by-slug/{slug:note}', methods: ['GET'])]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'A note, by its slug.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'A note, by its slug.')]
     public function showNoteBySlugAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');
@@ -54,7 +55,7 @@ final class NoteController
      */
     #[Route('/anchored/{id}', requirements: ['id' => '^\d+$'], methods: ['GET'])]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'An anchored note.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'An anchored note.')]
     public function showAnchoredAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');
@@ -67,7 +68,7 @@ final class NoteController
     #[Route('/dev/notes/{code}', methods: ['GET'], env: 'dev')]
     #[Route('/env/notes/{id}', requirements: ['id' => '[A-Z]+'], methods: ['GET'])]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'A note, in any env.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'A note, in any env.')]
     public function showEnvNoteAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');
@@ -78,7 +79,7 @@ final class NoteController
      */
     #[Route('/anchored-codes/{code}', requirements: ['code' => '^[a-z]+$'], methods: ['GET'])]
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(description: 'An anchored code.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'An anchored code.')]
     public function showAnchoredCodeAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');

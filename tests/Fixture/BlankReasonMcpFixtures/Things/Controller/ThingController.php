@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PTGS\TypeBridge\Tests\Fixture\BlankReasonMcpFixtures\Things\Controller;
 
 use PTGS\TypeBridge\Attribute\ApiResponses;
+use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Tests\Fixture\BlankReasonMcpFixtures\Things\Response\ThingResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -17,7 +18,7 @@ final class ThingController
 {
     #[Route('/api/things/notify', methods: ['POST'])]
     #[ApiResponses([ThingResponse::class])]
-    #[McpTool(description: 'Notify about the things.', openWorldReason: '  ')]
+    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Notify about the things.', openWorldReason: '  ')]
     public function notifyThingsAction(): ThingResponse
     {
         throw new \LogicException('Fixture only.');
