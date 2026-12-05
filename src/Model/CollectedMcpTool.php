@@ -14,7 +14,9 @@ use PTGS\TypeBridge\Attribute\McpEffect;
  * openWorld are as the attribute states them; httpMethod comes from #[Route], httpPath
  * from the router when the collector has one (the served path, prefixes included) and from
  * #[Route] otherwise; scopes are the auth-scope values read from the project's scope attribute
- * (empty when the project does not configure one).
+ * (empty when the project does not configure one); headers are the arguments the method's own
+ * parameters say are read from a request header (empty when the project configures none, or the
+ * method takes none).
  */
 final readonly class CollectedMcpTool
 {
@@ -27,6 +29,7 @@ final readonly class CollectedMcpTool
      *        needs ({@see \PTGS\TypeBridge\Collector\UnreadableContract}): the manifest fails on it too
      * @param string|null  $openWorldReason what an open tool reaches outside, as #[McpTool] says, for
      *        the application's own reporting; null when it gives none
+     * @param list<CollectedMcpHeader> $headers the arguments it sends in a request header
      */
     public function __construct(
         public string $name,
@@ -40,5 +43,6 @@ final readonly class CollectedMcpTool
         public ?string $unserved = null,
         public ?string $unreadable = null,
         public ?string $openWorldReason = null,
+        public array $headers = [],
     ) {}
 }

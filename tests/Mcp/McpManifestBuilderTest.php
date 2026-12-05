@@ -16,6 +16,7 @@ use PTGS\TypeBridge\Model\CollectedEndpointRequest;
 use PTGS\TypeBridge\Model\CollectedFormField;
 use PTGS\TypeBridge\Model\CollectedInputReference;
 use PTGS\TypeBridge\Attribute\McpEffect;
+use PTGS\TypeBridge\Model\CollectedMcpHeader;
 use PTGS\TypeBridge\Model\CollectedMcpTool;
 use PTGS\TypeBridge\Model\CollectedPathParam;
 use PTGS\TypeBridge\Model\FailedBlank;
@@ -96,6 +97,35 @@ final class McpManifestBuilderTest extends TestCase
                 ],
             ],
         ], $manifest);
+    }
+
+    public function testAnArgumentReadFromAHeaderSharesItsNameWithNoOther(): void
+    {
+        // The runtime reads `account_id` for the header; a path param of that name would never be
+        // sent, or the header never be, whichever the runtime read first.
+        $contract = new CollectedEndpointContract(
+            name: 'showAccount',
+            domain: 'accounts',
+            controllerClass: 'App\\ShowController',
+            methodName: '__invoke',
+            responses: [],
+            request: new CollectedEndpointRequest(pathParams: [new CollectedPathParam('account_id', 'string')]),
+            mcp: new CollectedMcpTool(
+                name: 'showAccount',
+                description: 'Show an account.',
+                httpMethod: 'GET',
+                httpPath: '/accounts/{account_id}',
+                effect: McpEffect::ReadOnly,
+                title: 'Show an account',
+                openWorld: false,
+                headers: [new CollectedMcpHeader('account_id', 'X-Account', 'The account.', required: true)],
+            ),
+        );
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('The MCP tool showAccount takes "account_id" from the header X-Account, and another of its arguments has that name');
+
+        (new McpManifestBuilder())->build(['accounts' => [$contract]]);
     }
 
     public function testNamesTheArgumentsThatGoInTheQueryStringWhateverTheMethod(): void

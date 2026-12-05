@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace PTGS\TypeBridge\Tests\Config;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PTGS\TypeBridge\Config\McpHeaderArgument;
 use PTGS\TypeBridge\Config\TypeBridgeConfig;
+use PTGS\TypeBridge\Tests\Fixture\HeaderMcpFixtures\Common\Entity\Account;
+use PTGS\TypeBridge\Tests\Fixture\HeaderMcpFixtures\Common\Entity\TeamAccount;
 use RuntimeException;
 
 final class TypeBridgeConfigTest extends TestCase
@@ -298,5 +302,70 @@ PHP);
         $this->expectExceptionMessage('includes.query');
 
         TypeBridgeConfig::fromArray(['includes' => ['query' => ['include', 'expand']]]);
+    }
+
+    public function test_parses_the_audiences(): void
+    {
+        $config = TypeBridgeConfig::fromArray(['audiences' => ['admin' => '/admin/', 'user' => '/']]);
+
+        self::assertSame(['admin' => '/admin/', 'user' => '/'], $config->audiences->prefixes);
+        self::assertFalse(TypeBridgeConfig::fromArray([])->audiences->configured());
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function badAudiences(): iterable
+    {
+        yield 'a list' => [['/admin/'], 'audience "0" must be a lower-case name'];
+        yield 'a name in capitals' => [['Admin' => '/admin/'], 'audience "Admin" must be a lower-case name'];
+        yield 'a prefix that is no path' => [['admin' => 'admin/'], 'audience "admin" must name the path prefix'];
+        yield 'one prefix twice' => [['admin' => '/admin/', 'staff' => '/admin/'], 'audiences "admin" and "staff" both claim the path prefix "/admin/"'];
+        yield 'not a map' => ['/admin/', 'must map each audience'];
+    }
+
+    #[DataProvider('badAudiences')]
+    public function test_rejects_audiences_that_are_no_map_of_name_to_path_prefix(mixed $audiences, string $message): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        TypeBridgeConfig::fromArray(['audiences' => $audiences]);
+    }
+
+    public function test_parses_the_header_arguments(): void
+    {
+        $config = TypeBridgeConfig::fromArray(['mcpHeaderArguments' => [
+            Account::class => ['name' => 'account_id', 'header' => 'X-Account', 'description' => ' The account to act on. '],
+        ]]);
+
+        self::assertEquals([new McpHeaderArgument(Account::class, 'account_id', 'X-Account', 'The account to act on.')], $config->mcpHeaderArguments);
+        self::assertSame([], TypeBridgeConfig::fromArray([])->mcpHeaderArguments);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function badHeaderArguments(): iterable
+    {
+        $account = ['name' => 'account_id', 'header' => 'X-Account', 'description' => 'The account.'];
+
+        yield 'a class that does not exist' => [['App\\Missing' => $account], 'keyed by a class that does not exist: "App\\Missing"'];
+        yield 'a key it does not take' => [[Account::class => [...$account, 'required' => true]], 'takes `name`, `header` and `description`, and nothing else'];
+        yield 'a name no argument has' => [[Account::class => [...$account, 'name' => 'account id']], '.name" must be the tool argument\'s name'];
+        yield 'a header no request has' => [[Account::class => [...$account, 'header' => 'X Account']], '.header" must be an HTTP header\'s name'];
+        yield 'no description' => [[Account::class => [...$account, 'description' => ' ']], '.description" must say what the argument is'];
+        yield 'one name for two classes' => [[Account::class => $account, TeamAccount::class => [...$account, 'header' => 'X-Team']], 'names the argument "account_id" for both'];
+        yield 'one header for two classes' => [[Account::class => $account, TeamAccount::class => [...$account, 'name' => 'team_id', 'header' => 'x-account']], 'in the header "x-account"'];
+        yield 'not a map' => ['X-Account', 'must map a controller argument\'s class'];
+    }
+
+    #[DataProvider('badHeaderArguments')]
+    public function test_rejects_header_arguments_a_tool_could_not_take(mixed $arguments, string $message): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        TypeBridgeConfig::fromArray(['mcpHeaderArguments' => $arguments]);
     }
 }

@@ -8,6 +8,7 @@ use LogicException;
 use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
 use PTGS\TypeBridge\Attribute\McpTool;
+use PTGS\TypeBridge\Config\McpHeaderArgument;
 use PTGS\TypeBridge\Emitter\ClassTypeResolver;
 use PTGS\TypeBridge\Emitter\EmitterRegistry;
 use PTGS\TypeBridge\Model\CollectedApiResponseClass;
@@ -15,6 +16,7 @@ use PTGS\TypeBridge\Model\CollectedEndpointContract;
 use PTGS\TypeBridge\Model\CollectedEndpointRequest;
 use PTGS\TypeBridge\Model\CollectedFormField;
 use PTGS\TypeBridge\Model\CollectedInputReference;
+use PTGS\TypeBridge\Model\CollectedMcpHeader;
 use PTGS\TypeBridge\Model\CollectedMcpTool;
 use PTGS\TypeBridge\Model\CollectedPathParam;
 use PTGS\TypeBridge\Model\ImportedType;
@@ -44,6 +46,7 @@ use PTGS\TypeBridge\Support\PhpFileClassLocator;
 use PTGS\TypeBridge\Support\TypeScriptTypes;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionNamedType;
 use RuntimeException;
 use Symfony\Component\Routing\CompiledRoute;
 use Symfony\Component\Routing\Route;
@@ -127,6 +130,9 @@ final class EndpointContractCollector
      *        a tool whose #[Route]s are confined to another is served nowhere it is deployed
      * @param EmitterRegistry|null $emitters the project's emitters: an enum one publishes a type for
      *        is that type, as its TypeScript reads it, not its values
+     * @param list<McpHeaderArgument> $mcpHeaderArguments the tool arguments the application reads from
+     *        a request header, each for a controller argument of its class: an #[McpTool] method
+     *        taking one takes the argument
      */
     public function __construct(
         ?PhpFileClassLocator $classLocator = null,
@@ -144,6 +150,7 @@ final class EndpointContractCollector
         private readonly array $typeAliases = [],
         string $routingEnv = 'prod',
         private readonly ?EmitterRegistry $emitters = null,
+        private readonly array $mcpHeaderArguments = [],
     ) {
         $this->files = ClassFileTypes::sharedBy($files, $docHelper, $domainGuesser, $classLocator);
         $this->domainGuesser = $this->files->domainGuesser;
@@ -325,7 +332,60 @@ final class EndpointContractCollector
             unserved: $unserved,
             unreadable: $unreadable,
             openWorldReason: $openWorldReason,
+            headers: $this->resolveMcpHeaders($method),
         );
+    }
+
+    /**
+     * The tool arguments sent in a request header, one for each of the method's parameters whose
+     * class the project reads from one ({@see McpHeaderArgument}): an `Account $account` the
+     * application resolves from `X-Account` is the argument naming the account. Required unless the
+     * parameter may be null or left out, which says the application can do without it. A method
+     * taking two of one class fails: which of them the one header names can't be told.
+     *
+     * @return list<CollectedMcpHeader>
+     */
+    private function resolveMcpHeaders(ReflectionMethod $method): array
+    {
+        if ([] === $this->mcpHeaderArguments) {
+            return [];
+        }
+
+        $headers = [];
+        $takenBy = [];
+        foreach ($method->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
+                continue;
+            }
+
+            foreach ($this->mcpHeaderArguments as $argument) {
+                if (!is_a($type->getName(), $argument->class, true)) {
+                    continue;
+                }
+                if (isset($takenBy[$argument->name])) {
+                    throw new RuntimeException(\sprintf(
+                        'Endpoint "%s::%s" takes both $%s and $%s, each a %s, which the application reads from the one header %s: which of them a tool\'s "%s" names can\'t be told.',
+                        $method->getDeclaringClass()->getName(),
+                        $method->getName(),
+                        $takenBy[$argument->name],
+                        $parameter->getName(),
+                        $argument->class,
+                        $argument->header,
+                        $argument->name,
+                    ));
+                }
+                $takenBy[$argument->name] = $parameter->getName();
+                $headers[] = new CollectedMcpHeader(
+                    name: $argument->name,
+                    header: $argument->header,
+                    description: $argument->description,
+                    required: !$parameter->allowsNull() && !$parameter->isDefaultValueAvailable(),
+                );
+            }
+        }
+
+        return $headers;
     }
 
     /**

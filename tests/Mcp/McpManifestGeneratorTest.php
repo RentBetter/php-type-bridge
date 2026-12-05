@@ -12,6 +12,8 @@ use PTGS\TypeBridge\Mcp\McpManifestGenerator;
 use PTGS\TypeBridge\Parser\NameRefType;
 use PTGS\TypeBridge\Tests\Fixture\ArgumentMcpFixtures\Common\Spec\Param;
 use PTGS\TypeBridge\Tests\Fixture\DescribedMcpFixtures\Common\Spec\Api;
+use PTGS\TypeBridge\Tests\Fixture\HeaderMcpFixtures\Common\Entity\Account;
+use PTGS\TypeBridge\Tests\Fixture\HeaderMcpFixtures\Common\Entity\TeamAccount;
 use RuntimeException;
 
 /**
@@ -19,7 +21,9 @@ use RuntimeException;
  * this is where the config's keys are proven to reach the tools: `routing`, because a tool's
  * path must be the one Symfony serves, which the method attribute alone does not give;
  * `mcpDescriptionAttribute`, because a tool's description comes from the endpoint's own docs; and
- * `mcpParamDescriptionAttribute`, because an argument's comes from the property it binds.
+ * `mcpParamDescriptionAttribute`, because an argument's comes from the property it binds;
+ * `mcpHeaderArguments`, because what a tool reads from a header is the method's own parameters; and
+ * `audiences`, because whose a tool is follows its path.
  */
 final class McpManifestGeneratorTest extends TestCase
 {
@@ -27,6 +31,8 @@ final class McpManifestGeneratorTest extends TestCase
     private const string UNROUTED = __DIR__ . '/../Fixture/UnroutedMcpFixtures';
     private const string DESCRIBED = __DIR__ . '/../Fixture/DescribedMcpFixtures';
     private const string ARGUMENTS = __DIR__ . '/../Fixture/ArgumentMcpFixtures';
+    private const string HEADERS = __DIR__ . '/../Fixture/HeaderMcpFixtures';
+    private const array ACCOUNT_ARGUMENT = ['name' => 'account_id', 'header' => 'X-Account', 'description' => 'The account to act on.'];
 
     public function testTheDescriptionAttributeReachesTheToolsThroughTheConfig(): void
     {
@@ -272,5 +278,112 @@ final class McpManifestGeneratorTest extends TestCase
             self::ROUTED,
             TypeBridgeConfig::fromArray(['routing' => 'config/missing.yaml'], self::ROUTED),
         );
+    }
+
+    public function testAnArgumentReadFromAHeaderComesFirstRequiredAndNamesItsHeader(): void
+    {
+        // The method takes an Account, which the application reads from X-Account: the tool takes
+        // its id, before the path param it acts on, and the runtime is told where to send it.
+        $tools = $this->headerTools([Account::class => self::ACCOUNT_ARGUMENT]);
+
+        self::assertSame(['account_id' => 'X-Account'], $tools['ShowNote']['headers'] ?? null);
+        self::assertSame(
+            ['account_id' => ['type' => 'string', 'description' => 'The account to act on.'], 'noteId' => ['type' => 'string']],
+            $tools['ShowNote']['inputSchema']['properties'] ?? null,
+        );
+        self::assertSame(['account_id', 'noteId'], $tools['ShowNote']['inputSchema']['required'] ?? null);
+        // Sent in the header, so not in the query string.
+        self::assertArrayNotHasKey('query', $tools['ShowNote']);
+    }
+
+    public function testAMethodThatCanGoWithoutTheRecordTakesItsArgumentOptionally(): void
+    {
+        $tools = $this->headerTools([Account::class => self::ACCOUNT_ARGUMENT]);
+
+        self::assertSame(['account_id' => 'X-Account'], $tools['ListNotes']['headers'] ?? null);
+        self::assertArrayHasKey('account_id', $tools['ListNotes']['inputSchema']['properties'] ?? []);
+        self::assertArrayNotHasKey('required', $tools['ListNotes']['inputSchema']);
+    }
+
+    public function testANarrowerClassOfTheRecordTakesTheArgumentToo(): void
+    {
+        // A TeamAccount is an Account: the application resolves it from the same header.
+        $tools = $this->headerTools([Account::class => self::ACCOUNT_ARGUMENT]);
+
+        self::assertSame(['account_id' => 'X-Account'], $tools['ListTeamNotes']['headers'] ?? null);
+        self::assertSame(['account_id'], $tools['ListTeamNotes']['inputSchema']['required'] ?? null);
+    }
+
+    public function testAMethodTakingNoneOfTheRecordTakesNoHeader(): void
+    {
+        $tools = $this->headerTools([TeamAccount::class => self::ACCOUNT_ARGUMENT]);
+
+        self::assertArrayNotHasKey('headers', $tools['ListAdminNotes']);
+        self::assertSame(['type' => 'object'], $tools['ListAdminNotes']['inputSchema']);
+        // An Account is no TeamAccount: only the method taking one takes the argument.
+        self::assertArrayNotHasKey('headers', $tools['ShowNote']);
+        self::assertArrayHasKey('headers', $tools['ListTeamNotes']);
+    }
+
+    public function testWithoutHeaderArgumentsConfiguredNoToolTakesOne(): void
+    {
+        foreach ($this->headerTools([]) as $tool) {
+            self::assertArrayNotHasKey('headers', $tool);
+            self::assertArrayNotHasKey('account_id', $tool['inputSchema']['properties'] ?? []);
+        }
+    }
+
+    public function testFailsForAMethodTakingTwoOfTheRecordTheHeaderNamesOneOf(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('takes both $from and $to');
+
+        (new McpManifestGenerator())->generate(
+            __DIR__ . '/../Fixture/TwoHeaderMcpFixtures',
+            TypeBridgeConfig::fromArray(['mcpHeaderArguments' => [Account::class => self::ACCOUNT_ARGUMENT]]),
+        );
+    }
+
+    public function testEachToolSaysItsAudienceByTheLongestPrefixItsPathStartsWith(): void
+    {
+        // The catch-all is written first, and still loses to the narrower staff prefix.
+        $manifest = (new McpManifestGenerator())->generate(
+            self::HEADERS,
+            TypeBridgeConfig::fromArray(['audiences' => ['user' => '/', 'admin' => '/admin/']]),
+        );
+
+        self::assertSame(
+            ['ListAdminNotes' => 'admin', 'ListNotes' => 'user', 'ListTeamNotes' => 'user', 'ShowNote' => 'user'],
+            array_column($manifest['tools'], 'audience', 'name'),
+        );
+    }
+
+    public function testWithoutAudiencesNoToolSaysOne(): void
+    {
+        foreach ($this->headerTools([]) as $tool) {
+            self::assertArrayNotHasKey('audience', $tool);
+        }
+    }
+
+    public function testFailsForAToolNoAudienceClaims(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The MCP tool ShowNote is served at /notes/{noteId}, which no audience\'s path prefix claims (admin /admin/)');
+
+        (new McpManifestGenerator())->generate(self::HEADERS, TypeBridgeConfig::fromArray(['audiences' => ['admin' => '/admin/']]));
+    }
+
+    /**
+     * The header fixtures' tools, by name.
+     *
+     * @param array<class-string, array<string, string>> $headerArguments
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function headerTools(array $headerArguments): array
+    {
+        $manifest = (new McpManifestGenerator())->generate(self::HEADERS, TypeBridgeConfig::fromArray(['mcpHeaderArguments' => $headerArguments]));
+
+        return array_column($manifest['tools'], null, 'name');
     }
 }
