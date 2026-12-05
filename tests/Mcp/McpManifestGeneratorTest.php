@@ -349,11 +349,11 @@ final class McpManifestGeneratorTest extends TestCase
         // The catch-all is written first, and still loses to the narrower staff prefix.
         $manifest = (new McpManifestGenerator())->generate(
             self::HEADERS,
-            TypeBridgeConfig::fromArray(['audiences' => ['customer' => '/', 'admin' => '/admin/']]),
+            TypeBridgeConfig::fromArray(['audiences' => ['user' => '/', 'admin' => '/admin/']]),
         );
 
         self::assertSame(
-            ['ListAdminNotes' => 'admin', 'ListNotes' => 'customer', 'ListTeamNotes' => 'customer', 'ShowNote' => 'customer'],
+            ['ListAdminNotes' => 'admin', 'ListNotes' => 'user', 'ListTeamNotes' => 'user', 'ShowNote' => 'user'],
             array_column($manifest['tools'], 'audience', 'name'),
         );
     }

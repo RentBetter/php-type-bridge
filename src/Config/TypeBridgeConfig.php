@@ -75,7 +75,7 @@ final readonly class TypeBridgeConfig
      *   can't go without turns on it.
      * @param Audiences $audiences who each endpoint is for, by the path it is served at: audience =>
      *   path prefix, the longest a path starts with naming its audience (`['admin' => '/admin/',
-     *   'customer' => '/']`). Each MCP tool says its audience in the manifest (`audience`), so an
+     *   'user' => '/']`). Each MCP tool says its audience in the manifest (`audience`), so an
      *   application lists a tool only to its own audience's clients; with audiences configured, a
      *   tool whose path none claims fails generation. None configured, a tool says none.
      * @param list<McpHeaderArgument> $mcpHeaderArguments the tool arguments an application reads from a

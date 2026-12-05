@@ -8,11 +8,11 @@ use RuntimeException;
 
 /**
  * Who each endpoint is for, by the path it is served at: audience name => path prefix, as
- * `['admin' => '/admin/', 'customer' => '/']`. The longest prefix a path starts with names its
+ * `['admin' => '/admin/', 'user' => '/']`. The longest prefix a path starts with names its
  * audience, so a catch-all `/` and a narrower `/admin/` can be written in either order.
  *
  * An audience is the set of clients an endpoint is published to: an MCP tool is listed only to
- * its own audience's clients, so a staff tool is never offered on a customer connection. With no
+ * its own audience's clients, so a staff tool is never offered on a user's connection. With no
  * audiences configured, an endpoint has none, and the manifest says nothing of it.
  */
 final readonly class Audiences
@@ -29,7 +29,7 @@ final readonly class Audiences
     public static function fromArray(mixed $config): self
     {
         if (!\is_array($config)) {
-            throw new RuntimeException('TypeBridge config key "audiences" must map each audience\'s name to the path prefix its endpoints are served under, as `[\'admin\' => \'/admin/\', \'customer\' => \'/\']`.');
+            throw new RuntimeException('TypeBridge config key "audiences" must map each audience\'s name to the path prefix its endpoints are served under, as `[\'admin\' => \'/admin/\', \'user\' => \'/\']`.');
         }
 
         $prefixes = [];

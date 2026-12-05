@@ -306,9 +306,9 @@ PHP);
 
     public function test_parses_the_audiences(): void
     {
-        $config = TypeBridgeConfig::fromArray(['audiences' => ['admin' => '/admin/', 'customer' => '/']]);
+        $config = TypeBridgeConfig::fromArray(['audiences' => ['admin' => '/admin/', 'user' => '/']]);
 
-        self::assertSame(['admin' => '/admin/', 'customer' => '/'], $config->audiences->prefixes);
+        self::assertSame(['admin' => '/admin/', 'user' => '/'], $config->audiences->prefixes);
         self::assertFalse(TypeBridgeConfig::fromArray([])->audiences->configured());
     }
 

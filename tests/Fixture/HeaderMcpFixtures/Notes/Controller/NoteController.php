@@ -14,7 +14,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * One tool per way a method takes the record the application reads from a header — needing it,
- * doing without it, taking a narrower class of it, not taking it — on a customer path and a staff
+ * doing without it, taking a narrower class of it, not taking it — on a user's path and a staff
  * one, so the same controller proves both the header arguments and the audiences.
  */
 final class NoteController
