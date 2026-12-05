@@ -73,6 +73,15 @@ final readonly class TypeBridgeConfig
      *   PATCH too — an embedded form's fields each in turn. Off — as before the option was — a field
      *   left out is not submitted, and a POST requires what refuses its blank. Which fields a request
      *   can't go without turns on it.
+     * @param Audiences $audiences who each endpoint is for, by the path it is served at: audience =>
+     *   path prefix, the longest a path starts with naming its audience (`['admin' => '/admin/',
+     *   'customer' => '/']`). Each MCP tool says its audience in the manifest (`audience`), so an
+     *   application lists a tool only to its own audience's clients; with audiences configured, a
+     *   tool whose path none claims fails generation. None configured, a tool says none.
+     * @param list<McpHeaderArgument> $mcpHeaderArguments the tool arguments an application reads from a
+     *   request header, each for the controller argument of a class it resolves from it (an `Account`
+     *   from `X-Account`): a tool whose method takes one publishes it in its input schema and names
+     *   the header in the manifest's `headers`, so a runtime sends it there.
      */
     public function __construct(
         public TypeScriptNaming $typescript = new TypeScriptNaming(),
@@ -91,6 +100,8 @@ final readonly class TypeBridgeConfig
         public ?string $projectDir = null,
         public string $routingEnv = 'prod',
         public bool $clearMissing = false,
+        public Audiences $audiences = new Audiences(),
+        public array $mcpHeaderArguments = [],
     ) {}
 
     /**
@@ -140,7 +151,7 @@ final readonly class TypeBridgeConfig
      */
     public static function fromArray(array $config, ?string $projectDir = null): self
     {
-        $allowedKeys = ['typescript', 'preserveNull', 'output', 'requirementTypes', 'mcpScopeAttribute', 'mcpScopeProperty', 'mcpDescriptionAttribute', 'mcpDescriptionProperty', 'mcpParamDescriptionAttribute', 'mcpParamDescriptionProperty', 'typeAliases', 'includes', 'routing', 'routingEnv', 'clearMissing'];
+        $allowedKeys = ['typescript', 'preserveNull', 'output', 'requirementTypes', 'mcpScopeAttribute', 'mcpScopeProperty', 'mcpDescriptionAttribute', 'mcpDescriptionProperty', 'mcpParamDescriptionAttribute', 'mcpParamDescriptionProperty', 'typeAliases', 'includes', 'routing', 'routingEnv', 'clearMissing', 'audiences', 'mcpHeaderArguments'];
         $unknownKeys = array_diff(array_keys($config), $allowedKeys);
         if ([] !== $unknownKeys) {
             $unknown = array_values($unknownKeys);
@@ -176,6 +187,8 @@ final readonly class TypeBridgeConfig
         if (!\is_bool($clearMissing)) {
             throw new RuntimeException('TypeBridge config key "clearMissing" must be a boolean: whether a request body is submitted with Symfony\'s `clearMissing` on.');
         }
+        $audiences = Audiences::fromArray($config['audiences'] ?? []);
+        $mcpHeaderArguments = McpHeaderArgument::listFromArray($config['mcpHeaderArguments'] ?? []);
 
         return new self(
             typescript: $typescript,
@@ -194,6 +207,8 @@ final readonly class TypeBridgeConfig
             projectDir: $projectDir,
             routingEnv: $routingEnv,
             clearMissing: $clearMissing,
+            audiences: $audiences,
+            mcpHeaderArguments: $mcpHeaderArguments,
         );
     }
 

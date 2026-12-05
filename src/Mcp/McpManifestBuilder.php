@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PTGS\TypeBridge\Mcp;
 
 use BackedEnum;
+use PTGS\TypeBridge\Config\Audiences;
 use PTGS\TypeBridge\Config\IncludeConvention;
 use PTGS\TypeBridge\Model\CollectedEndpointContract;
 use PTGS\TypeBridge\Model\CollectedFormField;
@@ -79,8 +80,12 @@ use stdClass;
  * what an open tool reaches outside, for the application's own reporting, and is no MCP field;
  * `scopes` (when the project
  * configures a scope attribute) names the auth scopes the calling token must hold, letting the
- * runtime filter or annotate tools the caller cannot use. (Response output schemas are a later
- * increment — MCP `outputSchema` is optional.)
+ * runtime filter or annotate tools the caller cannot use. `audience` (when the project configures
+ * audiences) says whose clients the tool is for, by its path, so an application lists it only to
+ * them. `headers` (when the tool takes any) maps each argument the application reads from a request
+ * header to that header — `{"account_id": "X-Account"}` — the argument named first in its schema,
+ * where a runtime reads it from and sends it in the header, not the path, query or body. (Response
+ * output schemas are a later increment — MCP `outputSchema` is optional.)
  */
 final class McpManifestBuilder
 {
@@ -135,12 +140,15 @@ final class McpManifestBuilder
      *                                              submitted with Symfony's `clearMissing` on, so a field left
      *                                              out is submitted blank, whatever the method
      *                                              ({@see \PTGS\TypeBridge\Config\TypeBridgeConfig::$clearMissing})
+     * @param Audiences             $audiences      who each tool is for, by its path: none configured, a
+     *                                              tool says none
      */
     public function __construct(
         private readonly IncludeConvention $includes = new IncludeConvention(),
         private readonly ?AttributeText $paramDescriptions = null,
         private readonly array $typeAliases = [],
         private readonly bool $clearMissing = false,
+        private readonly Audiences $audiences = new Audiences(),
     ) {}
 
     /**
@@ -186,6 +194,14 @@ final class McpManifestBuilder
         \assert(null !== $mcp);
 
         $tool = ['name' => $mcp->name];
+        if ($this->audiences->configured()) {
+            $tool['audience'] = $this->audiences->of($mcp->httpPath) ?? throw new RuntimeException(\sprintf(
+                'The MCP tool %s is served at %s, which no audience\'s path prefix claims (%s): say whose clients it is for in the `audiences` config.',
+                $mcp->name,
+                $mcp->httpPath,
+                implode(', ', array_map(static fn (string $name, string $prefix): string => $name . ' ' . $prefix, array_keys($this->audiences->prefixes), $this->audiences->prefixes)),
+            ));
+        }
         $tool['title'] = $mcp->title;
         $tool['description'] = $mcp->description;
         $tool['method'] = $mcp->httpMethod;
@@ -206,9 +222,12 @@ final class McpManifestBuilder
         if ([] !== $mcp->scopes) {
             $tool['scopes'] = $mcp->scopes;
         }
-        ['schema' => $tool['inputSchema'], 'query' => $query] = $this->arguments($contract, $mcp->httpMethod);
+        ['schema' => $tool['inputSchema'], 'query' => $query, 'headers' => $headers] = $this->arguments($contract, $mcp->httpMethod);
         if ([] !== $query) {
             $tool['query'] = $query;
+        }
+        if ([] !== $headers) {
+            $tool['headers'] = $headers;
         }
 
         return $tool;
@@ -226,11 +245,12 @@ final class McpManifestBuilder
     }
 
     /**
-     * The tool's arguments: its input schema, and those of them it sends in the query string. Each
-     * argument goes to one place, as the manifest tells a client to send it: the path where it names
-     * a path param, the query string where `query` lists it, the body otherwise.
+     * The tool's arguments: its input schema, those of them it sends in the query string, and those
+     * it sends in a header, with the header each goes in. Each argument goes to one place, as the
+     * manifest tells a client to send it: the path where it names a path param, a header where
+     * `headers` names one, the query string where `query` lists it, the body otherwise.
      *
-     * @return array{schema: array<string, mixed>, query: list<string>}
+     * @return array{schema: array<string, mixed>, query: list<string>, headers: array<string, string>}
      */
     private function arguments(CollectedEndpointContract $contract, string $httpMethod): array
     {
@@ -285,6 +305,29 @@ final class McpManifestBuilder
             $properties[$name] ??= ['type' => 'string', 'description' => $description];
         }
 
+        // An argument read from a header names the record the rest act on, so it comes first.
+        $headerProperties = [];
+        $headerRequired = [];
+        $headers = [];
+        foreach ($contract->mcp->headers ?? [] as $argument) {
+            if (isset($properties[$argument->name])) {
+                throw new RuntimeException(\sprintf(
+                    'The MCP tool %s takes "%s" from the header %s, and another of its arguments has that name: rename one of them.',
+                    $contract->mcp->name ?? $contract->name,
+                    $argument->name,
+                    $argument->header,
+                ));
+            }
+            $headerProperties[$argument->name] = ['type' => 'string', 'description' => $argument->description];
+            if ($argument->required) {
+                $headerRequired[] = $argument->name;
+            }
+            $headers[$argument->name] = $argument->header;
+        }
+        // A union, not a spread: a property named by a number keeps its name.
+        $properties = $headerProperties + $properties;
+        $required = [...$headerRequired, ...$required];
+
         // An endpoint with no inputs is a bare `{type: object}`: an empty PHP array would
         // encode as a JSON array, and JSON Schema requires `properties` to be an object.
         $schema = ['type' => 'object'];
@@ -302,7 +345,11 @@ final class McpManifestBuilder
         // A name a path param takes is the path's.
         $path = array_keys(array_filter($taken, static fn (string $place): bool => str_starts_with($place, '{')));
 
-        return ['schema' => $schema, 'query' => array_values(array_diff(array_unique([...$inQuery, ...array_keys($includes)]), $path))];
+        return [
+            'schema' => $schema,
+            'query' => array_values(array_diff(array_unique([...$inQuery, ...array_keys($includes)]), $path)),
+            'headers' => $headers,
+        ];
     }
 
     /**

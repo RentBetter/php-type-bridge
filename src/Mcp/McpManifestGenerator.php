@@ -40,10 +40,11 @@ final class McpManifestGenerator
             routingEnv: $config->routingEnv,
             // The project's emitters, as `typebridge:generate` finds them: what an enum is sent as.
             emitters: EmitterRegistry::fromAttributeScan(array_keys($files->classesIn($sourceDir))),
+            mcpHeaderArguments: $config->mcpHeaderArguments,
         );
         // A tool reads of a response only what it answers with, never what it sends.
         $contracts = $collector->collect($sourceDir, (new ResponseClassCollector(files: $files, typeAliases: $config->typeAliases))->statusIndex($sourceDir));
 
-        return (new McpManifestBuilder($config->includes, $config->mcpParamDescriptions(), $config->typeAliases, $config->clearMissing))->build($contracts);
+        return (new McpManifestBuilder($config->includes, $config->mcpParamDescriptions(), $config->typeAliases, $config->clearMissing, $config->audiences))->build($contracts);
     }
 }
