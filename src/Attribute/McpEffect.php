@@ -42,4 +42,39 @@ enum McpEffect
     {
         return self::Destructive === $this;
     }
+
+    /**
+     * Why a route that declares these methods can't have this effect, or null when it can. Only a
+     * route whose every method says the same is held to it: one answering GET alone only reads, and
+     * one answering only PUT, PATCH or DELETE writes, as a DELETE alone removes. A route that mixes
+     * reads and writes, or takes POST (which may carry a query), or declares none and so answers
+     * every method, may claim any effect: what its action does is the endpoint's to say.
+     *
+     * @param list<string> $methods the route's declared methods; none means it answers every one
+     */
+    public function refusalFor(array $methods): ?string
+    {
+        $methods = array_values(array_unique(array_map(strtoupper(...), $methods)));
+        if ([] === $methods) {
+            return null;
+        }
+
+        if ([] === array_diff($methods, ['GET', 'HEAD'])) {
+            return self::ReadOnly === $this ? null : 'a route answering only GET only reads, so it is McpEffect::ReadOnly';
+        }
+
+        if ([] !== array_intersect($methods, ['GET', 'HEAD', 'POST'])) {
+            return null;
+        }
+
+        if (self::ReadOnly === $this) {
+            return 'a route answering only PUT, PATCH or DELETE writes, so it is McpEffect::Additive or McpEffect::Destructive';
+        }
+
+        if (self::Additive === $this && ['DELETE'] === $methods) {
+            return 'a route answering only DELETE removes, so it is McpEffect::Destructive';
+        }
+
+        return null;
+    }
 }

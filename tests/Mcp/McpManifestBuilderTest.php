@@ -366,13 +366,24 @@ final class McpManifestBuilderTest extends TestCase
         self::assertArrayNotHasKey('openWorldReason', $tool);
     }
 
+    public function testAToolWrittenWithoutItsEffectFailsNamingItsEndpoint(): void
+    {
+        $srcDir = __DIR__ . '/../Fixture/UnstatedEffectMcpFixtures';
+        $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/Endpoint ".*PingController::pingAction" has an #\\[McpTool\\] PHP can\'t build .*Every tool states `effect:/');
+
+        (new EndpointContractCollector())->collect($srcDir, $responseIndex);
+    }
+
     public function testFailsWhenAGetToolSaysItDoesAnythingButRead(): void
     {
         $srcDir = __DIR__ . '/../Fixture/ContradictoryMcpFixtures';
         $responseIndex = (new ResponseClassCollector())->collectIndex($srcDir);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/is a GET, which only reads, but its #\\[McpTool\\] says `effect: McpEffect::Destructive`/');
+        $this->expectExceptionMessageMatches('/says `effect: McpEffect::Destructive` on its #\\[McpTool\\], but a route answering only GET only reads/');
 
         (new EndpointContractCollector())->collect($srcDir, $responseIndex);
     }
@@ -1781,7 +1792,7 @@ final class McpManifestBuilderTest extends TestCase
             methodName: '__invoke',
             responses: [],
             request: new CollectedEndpointRequest(body: new CollectedInputReference(null, 'App\\RefInput', 'RefInput', 'refs', [$ref], new ShapeType([]))),
-            mcp: new CollectedMcpTool(name: 'saveRef', description: 'Save a ref.', httpMethod: 'PUT', httpPath: '/refs', effect: McpEffect::Additive, title: 'A tool', openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveRef', description: 'Save a ref.', httpMethod: 'PUT', httpPath: '/refs', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $schema = (new McpManifestBuilder(typeAliases: ['Id' => 'Uuid', 'Uuid' => 'string', 'Num' => 'number', 'Flag' => 'boolean']))->build(['refs' => [$endpoint]])['tools'][0]['inputSchema']['properties']['ref'];
@@ -1915,7 +1926,7 @@ final class McpManifestBuilderTest extends TestCase
                 body: new CollectedInputReference(null, 'App\\NoteData', 'NoteData', 'notes', [$id], $this->shape('array{id: string}')),
                 pathParams: [new CollectedPathParam('id', 'string')],
             ),
-            mcp: new CollectedMcpTool(name: 'renameNote', description: 'Rename a note.', httpMethod: 'PUT', httpPath: '/notes/{id}', effect: McpEffect::Additive, title: 'A tool', openWorld: true),
+            mcp: new CollectedMcpTool(name: 'renameNote', description: 'Rename a note.', httpMethod: 'PUT', httpPath: '/notes/{id}', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $schema = (new McpManifestBuilder())->build(['notes' => [$endpoint]])['tools'][0]['inputSchema'];
@@ -2020,7 +2031,7 @@ final class McpManifestBuilderTest extends TestCase
                 new ShapeField('owner', new UnionType([new NameRefType('UuidStr'), new ShapeType([new ShapeField('name', new ScalarType('string'), optional: false)])]), optional: true),
                 new ShapeField('on', new NameRefType('Flag'), optional: true),
             ]))),
-            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'PUT', httpPath: '/things', effect: McpEffect::Additive, title: 'A tool', openWorld: true),
+            mcp: new CollectedMcpTool(name: 'saveThing', description: 'Save a thing.', httpMethod: 'PUT', httpPath: '/things', effect: McpEffect::Destructive, title: 'A tool', openWorld: true),
         );
 
         $properties = (new McpManifestBuilder(typeAliases: ['UuidStr' => 'string', 'Flag' => 'boolean']))->build(['things' => [$endpoint]])['tools'][0]['inputSchema']['properties'];

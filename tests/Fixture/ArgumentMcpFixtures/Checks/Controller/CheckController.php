@@ -31,7 +31,7 @@ final class CheckController
     #[Route('/api/checks/verdicts', methods: ['POST'])]
     #[ApiRequest(body: RecordVerdictType::class)]
     #[ApiResponses([CheckResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Record a verdict.')]
+    #[McpTool(effect: McpEffect::Additive, openWorld: true, description: 'Record a verdict.')]
     public function recordVerdict(): CheckResponse
     {
         throw new \LogicException('Fixture only.');

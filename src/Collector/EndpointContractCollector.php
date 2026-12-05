@@ -7,7 +7,6 @@ namespace PTGS\TypeBridge\Collector;
 use LogicException;
 use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
-use PTGS\TypeBridge\Attribute\McpEffect;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Emitter\ClassTypeResolver;
 use PTGS\TypeBridge\Emitter\EmitterRegistry;
@@ -270,18 +269,29 @@ final class EndpointContractCollector
             return null;
         }
 
-        /** @var McpTool $tool */
-        $tool = $attributes[0]->newInstance();
+        try {
+            /** @var McpTool $tool */
+            $tool = $attributes[0]->newInstance();
+        } catch (\Error $error) {
+            // An attribute written before `effect` and `openWorld` were required, or with a wrong
+            // argument, fails in PHP itself, naming the attribute class and not the endpoint.
+            throw new RuntimeException(\sprintf(
+                'Endpoint "%s::%s" has an #[McpTool] PHP can\'t build (%s). Every tool states `effect: McpEffect::ReadOnly|Additive|Destructive` and `openWorld: true|false`.',
+                $method->getDeclaringClass()->getName(),
+                $method->getName(),
+                $error->getMessage(),
+            ), previous: $error);
+        }
         [$path, $unserved] = $this->servedPath($className, $method->getName(), $route, $served);
 
-        // A GET only reads, so a tool behind one is ReadOnly. A route that declares no method answers
-        // every one, so it may claim any effect; so may a POST, which a query in the body is.
-        if (self::declaresGet($route) && McpEffect::ReadOnly !== $tool->effect) {
+        $refusal = $tool->effect->refusalFor(null === $route ? [] : ControllerAttributeClassLoader::methodsFor($route));
+        if (null !== $refusal) {
             throw new RuntimeException(\sprintf(
-                'Endpoint "%s::%s" is a GET, which only reads, but its #[McpTool] says `effect: McpEffect::%s`. A GET tool is McpEffect::ReadOnly; a tool that writes takes a method that does.',
+                'Endpoint "%s::%s" says `effect: McpEffect::%s` on its #[McpTool], but %s.',
                 $method->getDeclaringClass()->getName(),
                 $method->getName(),
                 $tool->effect->name,
+                $refusal,
             ));
         }
 
@@ -316,15 +326,6 @@ final class EndpointContractCollector
             unreadable: $unreadable,
             openWorldReason: $openWorldReason,
         );
-    }
-
-    /**
-     * Whether the route declares GET as the method a call uses. A route that declares none is called
-     * with GET too, but answers every method, so it is not taken as one.
-     */
-    private static function declaresGet(?Route $route): bool
-    {
-        return 'GET' === ((null === $route ? [] : ControllerAttributeClassLoader::methodsFor($route))[0] ?? null);
     }
 
     /**

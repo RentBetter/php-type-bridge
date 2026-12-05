@@ -15,7 +15,7 @@ final class OrderController
     #[Route('/orders', methods: ['POST'])]
     #[ApiRequest(body: OrderType::class)]
     #[ApiResponses([OrderResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Place an order.')]
+    #[McpTool(effect: McpEffect::Additive, openWorld: true, description: 'Place an order.')]
     public function createOrderAction(): OrderResponse
     {
         throw new \LogicException('Fixture only.');

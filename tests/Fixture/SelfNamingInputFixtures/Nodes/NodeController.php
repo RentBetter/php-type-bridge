@@ -15,7 +15,7 @@ final class NodeController
     #[Route('/nodes', methods: ['POST'])]
     #[ApiRequest(body: NodeInputType::class)]
     #[ApiResponses([NodeResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Add a node.')]
+    #[McpTool(effect: McpEffect::Additive, openWorld: true, description: 'Add a node.')]
     public function createNodeAction(): NodeResponse
     {
         throw new \LogicException('Fixture only.');

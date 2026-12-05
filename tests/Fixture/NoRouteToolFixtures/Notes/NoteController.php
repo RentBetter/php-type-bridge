@@ -14,7 +14,7 @@ use PTGS\TypeBridge\Attribute\McpTool;
 final class NoteController
 {
     #[ApiResponses([NoteResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'List notes.')]
+    #[McpTool(effect: McpEffect::ReadOnly, openWorld: true, description: 'List notes.')]
     public function listNotesAction(): NoteResponse
     {
         throw new \LogicException('Fixture only.');

@@ -16,7 +16,7 @@ final class ContactController
     #[Route('/contacts', methods: ['POST'])]
     #[ApiRequest(body: ContactType::class)]
     #[ApiResponses([ContactResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Add a contact.')]
+    #[McpTool(effect: McpEffect::Additive, openWorld: true, description: 'Add a contact.')]
     public function createContactAction(): ContactResponse
     {
         throw new \LogicException('Fixture only.');

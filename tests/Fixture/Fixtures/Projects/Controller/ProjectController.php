@@ -44,7 +44,7 @@ final class ProjectController
     #[Route('/api/projects', methods: ['POST'])]
     #[ApiRequest(body: CreateProjectRequestType::class)]
     #[ApiResponses([CreateProjectResponse::class, ValidationErrorResponse::class])]
-    #[McpTool(effect: McpEffect::Destructive, openWorld: true, description: 'Create a project.')]
+    #[McpTool(effect: McpEffect::Additive, openWorld: true, description: 'Create a project.')]
     #[RequiresScope([FixtureScope::PROJECTS_WRITE, 'projects:publish'])]
     public function createProject(): CreateProjectResponse
     {
