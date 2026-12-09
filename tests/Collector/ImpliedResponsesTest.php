@@ -13,12 +13,16 @@ use PTGS\TypeBridge\Model\CollectedEndpointContract;
 use PTGS\TypeBridge\PHPStan\Support\ApiMethodInspector;
 use PTGS\TypeBridge\Resolver\EnumResolver;
 use PTGS\TypeBridge\Support\DomainMapper;
+use PTGS\TypeBridge\Tests\Fixture\BrokenAttributeFixtures\Notes\AuditedNoteController;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Controller\NoteController;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Controller\TeamNoteController;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Response\NoteResponse;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Response\RefusedResponse;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Response\SlowDownResponse;
 use PTGS\TypeBridge\Tests\Fixture\ImpliedResponseFixtures\Notes\Response\TeamRequiredResponse;
+use PTGS\TypeBridge\Tests\Fixture\ImpliedUnbuildableFixtures\Notes\Controller\NoteController as UnbuildableNoteController;
+use PTGS\TypeBridge\Tests\Fixture\ImpliedUnbuildableFixtures\Notes\Response\NoteResponse as UnbuildableNoteResponse;
+use PTGS\TypeBridge\Tests\Fixture\ImpliedUnloadableFixtures\Notes\Response\NoteResponse as UnloadableNoteResponse;
 use RuntimeException;
 
 /**
@@ -108,6 +112,57 @@ final class ImpliedResponsesTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageMatches('/references unknown response class ".*RefusedResponse", implied by its #\[Owned\] on \$note\./');
+
+        (new EndpointContractCollector())->collect($src, (new ResponseClassCollector())->collectIndex($src));
+    }
+
+    public function test_two_classes_of_one_status_listed_fail_naming_both(): void
+    {
+        $src = __DIR__ . '/../Fixture/ListedStatusClashFixtures';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/answers 403 with both ".*RefusedResponse" \(listed in #\[ApiResponses\]\) and ".*NotYoursResponse" \(listed in #\[ApiResponses\]\)\. .*: list one of them\./');
+
+        (new EndpointContractCollector())->collect($src, (new ResponseClassCollector())->collectIndex($src));
+    }
+
+    public function test_two_attributes_implying_classes_of_one_status_fail_naming_both(): void
+    {
+        $src = __DIR__ . '/../Fixture/ImpliedTwiceStatusClashFixtures';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/answers 403 with both ".*NotYoursResponse" \(#\[Gated\] on the method\) and ".*RefusedResponse" \(#\[Owned\] on \$note\)\. .*: the attributes must imply one class for it\./');
+
+        (new EndpointContractCollector())->collect($src, (new ResponseClassCollector())->collectIndex($src));
+    }
+
+    public function test_an_attribute_whose_class_cant_load_implies_nothing(): void
+    {
+        // Asking whether an attribute implies responses must not load one whose declaration throws.
+        $src = __DIR__ . '/../Fixture/ImpliedUnloadableFixtures';
+        $contracts = (new EndpointContractCollector())->collect($src, (new ResponseClassCollector())->collectIndex($src));
+
+        self::assertSame(
+            [UnloadableNoteResponse::class],
+            array_map(static fn(object $response): string => $response->className, $contracts['Notes'][0]->responses),
+        );
+        self::assertSame(
+            [UnloadableNoteResponse::class],
+            (new ApiMethodInspector())->inspect(AuditedNoteController::class, 'showNoteAction')?->declaredResponses,
+        );
+    }
+
+    public function test_an_implying_attribute_php_cant_build_fails_naming_the_endpoint_and_the_rules_read_none(): void
+    {
+        self::assertSame(
+            [UnbuildableNoteResponse::class],
+            (new ApiMethodInspector())->inspect(UnbuildableNoteController::class, 'showNoteAction')?->declaredResponses,
+        );
+
+        $src = __DIR__ . '/../Fixture/ImpliedUnbuildableFixtures';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/Endpoint ".*\\\\NoteController::showNoteAction" has #\[Owned\] on the method, which PHP can\'t build \(Attribute ".*Owned" cannot target method/');
 
         (new EndpointContractCollector())->collect($src, (new ResponseClassCollector())->collectIndex($src));
     }
