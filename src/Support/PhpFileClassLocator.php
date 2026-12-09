@@ -113,29 +113,29 @@ final class PhpFileClassLocator
      */
     private function classNameIn(string $content): ?string
     {
-        $tokens = token_get_all($content);
-        $total = \count($tokens);
+        $tokenStream = token_get_all($content);
+        $total = \count($tokenStream);
         $namespace = '';
 
         for ($i = 0; $i < $total; ++$i) {
-            $token = $tokens[$i];
+            $token = $tokenStream[$i];
             if (!\is_array($token)) {
                 continue;
             }
 
             if (\T_NAMESPACE === $token[0]) {
-                $namespace = $this->readName($tokens, $i + 1);
+                $namespace = $this->readName($tokenStream, $i + 1);
 
                 continue;
             }
 
             if (\in_array($token[0], [\T_CLASS, \T_INTERFACE, \T_TRAIT, \T_ENUM], true)) {
-                $previous = $tokens[$i - 1] ?? null;
+                $previous = $tokenStream[$i - 1] ?? null;
                 if (\T_CLASS === $token[0] && \is_array($previous) && \T_DOUBLE_COLON === $previous[0]) {
                     continue; // `::class`, not a declaration
                 }
 
-                $name = $this->readDeclaredName($tokens, $i + 1);
+                $name = $this->readDeclaredName($tokenStream, $i + 1);
                 if (null !== $name) {
                     return '' !== $namespace ? $namespace . '\\' . $name : $name;
                 }
@@ -146,13 +146,13 @@ final class PhpFileClassLocator
     }
 
     /**
-     * @param list<array{int, string, int}|string> $tokens
+     * @param list<array{int, string, int}|string> $tokenStream
      */
-    private function readName(array $tokens, int $start): string
+    private function readName(array $tokenStream, int $start): string
     {
         $name = '';
-        for ($i = $start, $total = \count($tokens); $i < $total; ++$i) {
-            $token = $tokens[$i];
+        for ($i = $start, $total = \count($tokenStream); $i < $total; ++$i) {
+            $token = $tokenStream[$i];
             if (\is_array($token) && \T_WHITESPACE === $token[0]) {
                 continue;
             }
@@ -169,12 +169,12 @@ final class PhpFileClassLocator
     }
 
     /**
-     * @param list<array{int, string, int}|string> $tokens
+     * @param list<array{int, string, int}|string> $tokenStream
      */
-    private function readDeclaredName(array $tokens, int $start): ?string
+    private function readDeclaredName(array $tokenStream, int $start): ?string
     {
-        for ($i = $start, $total = \count($tokens); $i < $total; ++$i) {
-            $token = $tokens[$i];
+        for ($i = $start, $total = \count($tokenStream); $i < $total; ++$i) {
+            $token = $tokenStream[$i];
             if (\is_array($token) && \T_WHITESPACE === $token[0]) {
                 continue;
             }
