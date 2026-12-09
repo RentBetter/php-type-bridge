@@ -4,7 +4,7 @@
 
 It provides:
 
-- `#[ApiResponses([...])]` to declare flat endpoint response contracts
+- `#[ApiResponses([...])]` to declare flat endpoint response contracts, and `ImpliesResponses` for an attribute that answers every endpoint it is on with responses of its own
 - `#[ApiRequest(...)]` to declare flat endpoint request contracts for query/body/path inputs
 - semantic status marker interfaces such as `HttpOk` and `HttpCreated`
 - collectors for `_self` PHPStan shapes, response DTOs, endpoint contracts, and Symfony form-backed request inputs
@@ -178,7 +178,7 @@ This first cut is focused on contract collection and code generation:
 - `ContractFormType<TData>` enforcement for top-level and nested custom contract forms
 - generated TypeScript request aliases for query/body/path inputs
 - response DTO status resolution
-- endpoint contract collection
+- endpoint contract collection, with the responses an attribute on an endpoint implies (see [Responses an attribute implies](docs/spec-v2.md#responses-an-attribute-implies))
 - generated TypeScript endpoint maps and `EndpointResult` unions
 - a generated `Endpoint` constant per endpoint: its method and path, typed with its responses and inputs (see [Calling an endpoint](#calling-an-endpoint))
 - PHPStan rules for:

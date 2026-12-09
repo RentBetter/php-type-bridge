@@ -9,6 +9,7 @@ use PTGS\TypeBridge\Attribute\ApiRequest;
 use PTGS\TypeBridge\Attribute\ApiResponses;
 use PTGS\TypeBridge\Attribute\McpTool;
 use PTGS\TypeBridge\Config\McpHeaderArgument;
+use PTGS\TypeBridge\Contract\ImpliesResponses;
 use PTGS\TypeBridge\Emitter\ClassTypeResolver;
 use PTGS\TypeBridge\Emitter\EmitterRegistry;
 use PTGS\TypeBridge\Model\CollectedApiResponseClass;
@@ -41,6 +42,7 @@ use PTGS\TypeBridge\Support\AttributeText;
 use PTGS\TypeBridge\Support\ClassFileTypes;
 use PTGS\TypeBridge\Support\DomainGuesser;
 use PTGS\TypeBridge\Support\FormTypeInspector;
+use PTGS\TypeBridge\Support\ImpliedResponseAttributes;
 use PTGS\TypeBridge\Support\PhpDocTypeHelper;
 use PTGS\TypeBridge\Support\PhpFileClassLocator;
 use PTGS\TypeBridge\Support\TypeScriptTypes;
@@ -194,19 +196,7 @@ final class EndpointContractCollector
                     /** @var ApiResponses $instance */
                     $instance = $attribute->newInstance();
 
-                    $responses = [];
-                    foreach ($instance->responses as $responseClass) {
-                        if (!isset($responseIndex[$responseClass])) {
-                            throw new RuntimeException(\sprintf(
-                                'Endpoint "%s::%s" references unknown response class "%s".',
-                                $className,
-                                $method->getName(),
-                                $responseClass,
-                            ));
-                        }
-
-                        $responses[] = $responseIndex[$responseClass];
-                    }
+                    $responses = $this->responsesOf($reflection, $method, $instance, $responseIndex);
 
                     $domain = $this->domainGuesser->guess($srcDir, $file);
                     $endpointName = $this->endpointName($reflection->getShortName(), $method->getName());
@@ -246,6 +236,65 @@ final class EndpointContractCollector
         ksort($contracts);
 
         return $contracts;
+    }
+
+    /**
+     * An endpoint's responses: those its #[ApiResponses] lists, then those the attributes on it
+     * imply ({@see ImpliesResponses}), each once. An endpoint answers a status with one class, so two
+     * of one status fail, as its response map could hold only one of them.
+     *
+     * @param ReflectionClass<object> $class
+     * @param array<class-string, CollectedApiResponseClass> $responseIndex
+     *
+     * @return list<CollectedApiResponseClass>
+     */
+    private function responsesOf(ReflectionClass $class, ReflectionMethod $method, ApiResponses $declared, array $responseIndex): array
+    {
+        $endpoint = $class->getName() . '::' . $method->getName();
+
+        /** @var array<class-string, string|null> $listed each response class => the attribute implying it, or null where #[ApiResponses] lists it */
+        $listed = array_fill_keys($declared->responses, null);
+        foreach (ImpliedResponseAttributes::of($class, $method) as ['response' => $response, 'by' => $by]) {
+            if (!\array_key_exists($response, $listed)) {
+                $listed[$response] = $by;
+            }
+        }
+
+        $responses = [];
+        /** @var array<int, array{string, string|null}> $byStatus */
+        $byStatus = [];
+        foreach ($listed as $responseClass => $by) {
+            $response = $responseIndex[$responseClass] ?? throw new RuntimeException(\sprintf(
+                'Endpoint "%s" references unknown response class "%s"%s.',
+                $endpoint,
+                $responseClass,
+                null === $by ? '' : ', implied by its ' . $by,
+            ));
+
+            if (isset($byStatus[$response->status])) {
+                [$other, $otherBy] = $byStatus[$response->status];
+
+                throw new RuntimeException(\sprintf(
+                    'Endpoint "%s" answers %d with both "%s" (%s) and "%s" (%s). An endpoint answers a status with one response class, as its response map holds one: %s',
+                    $endpoint,
+                    $response->status,
+                    $other,
+                    $otherBy ?? 'listed in #[ApiResponses]',
+                    $responseClass,
+                    $by ?? 'listed in #[ApiResponses]',
+                    match (true) {
+                        null === $otherBy && null === $by => 'list one of them.',
+                        null === $otherBy || null === $by => 'answer it with the class the attribute implies, and list no other of that status.',
+                        default => 'the attributes must imply one class for it.',
+                    },
+                ));
+            }
+
+            $byStatus[$response->status] = [$responseClass, $by];
+            $responses[] = $response;
+        }
+
+        return $responses;
     }
 
     /**

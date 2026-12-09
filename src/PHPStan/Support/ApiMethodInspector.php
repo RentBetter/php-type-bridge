@@ -9,10 +9,12 @@ use PTGS\TypeBridge\Attribute\ApiResponses;
 use PTGS\TypeBridge\Routing\ControllerAttributeClassLoader;
 use PTGS\TypeBridge\Routing\DeclaredRoutes;
 use PTGS\TypeBridge\Routing\RoutePathResolver;
+use PTGS\TypeBridge\Support\ImpliedResponseAttributes;
 use PTGS\TypeBridge\Support\PhpFileClassLocator;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
+use RuntimeException;
 use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
 
 final class ApiMethodInspector
@@ -72,6 +74,19 @@ final class ApiMethodInspector
                     }
                 }
             }
+
+            // What the attributes on it imply is in its contract too, as the collector reads it. An
+            // attribute PHP can't build fails the generator, which names it; the rules read none of
+            // them rather than stop, as they inspect every method, whatever it carries.
+            try {
+                $implied = ImpliedResponseAttributes::of(new ReflectionClass($className), $method);
+            } catch (RuntimeException) {
+                $implied = [];
+            }
+            foreach ($implied as ['response' => $response]) {
+                $declaredResponses[] = $response;
+            }
+            $declaredResponses = array_values(array_unique($declaredResponses));
         }
 
         return new InspectedApiMethod(
