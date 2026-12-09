@@ -558,6 +558,32 @@ The attribute is intentionally flat. It lists the response classes that belong t
 - which HTTP status it represents
 - which response body type it serializes
 
+### Responses an Attribute Implies
+
+Some responses are the application's, not the method's: an access gate that refuses a caller before the method runs answers every endpoint it guards. Listing them on each endpoint leaves each to whoever remembers, so the attribute that causes them says which they are. An attribute implementing `PTGS\TypeBridge\Contract\ImpliesResponses` returns them from `impliedResponses()`, and every endpoint carrying it has them in its contract beside what `#[ApiResponses]` lists:
+
+```php
+use PTGS\TypeBridge\Contract\ImpliesResponses;
+
+#[Attribute(Attribute::TARGET_PARAMETER)]
+final readonly class Owned implements ImpliesResponses
+{
+    public function impliedResponses(): array
+    {
+        return [RefusedResponse::class];
+    }
+}
+
+#[ApiResponses([ShowNoteResponse::class])]
+public function showNote(#[Owned] Note $note): ShowNoteResponse   // 200 ShowNoteResponse, 403 RefusedResponse
+```
+
+- It is read on the method's class, on the method, and on each of the method's parameters, in that order, after what `#[ApiResponses]` lists. A response listed or implied twice is in the contract once.
+- What it returns may depend on the attribute's own arguments (a gate that answers for one kind of caller and not another), never on anything else.
+- Each implied response is a collected response class like a listed one; one that isn't fails collection, naming the attribute.
+- An endpoint answers a status with one class. Two of one status, listed or implied, fail collection naming both and where each came from, since the endpoint's response map can hold only one.
+- The PHPStan rules read an implied response as declared (`ApiMethodInspector`), so a method that throws one itself needn't list it.
+
 ### Request/Input Direction
 
 Request-side support should mirror the same explicit endpoint-contract philosophy.
@@ -880,7 +906,7 @@ and exactly one known HTTP status marker interface.
 
 ### Rule 6: `DuplicateStatusPerEndpointRule`
 
-Fail if an endpoint declares two different response classes with the same HTTP status unless explicitly allowed in a future extension.
+Fail if an endpoint declares two different response classes with the same HTTP status unless explicitly allowed in a future extension. Collection already refuses one, listed or implied ([Responses an Attribute Implies](#responses-an-attribute-implies)); a rule would say so at the line.
 
 ### Rule 7: `NoRawObjectsInResponseDtoRule`
 

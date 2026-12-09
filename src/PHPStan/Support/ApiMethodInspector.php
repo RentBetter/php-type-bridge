@@ -9,6 +9,7 @@ use PTGS\TypeBridge\Attribute\ApiResponses;
 use PTGS\TypeBridge\Routing\ControllerAttributeClassLoader;
 use PTGS\TypeBridge\Routing\DeclaredRoutes;
 use PTGS\TypeBridge\Routing\RoutePathResolver;
+use PTGS\TypeBridge\Support\ImpliedResponseAttributes;
 use PTGS\TypeBridge\Support\PhpFileClassLocator;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -72,6 +73,12 @@ final class ApiMethodInspector
                     }
                 }
             }
+
+            // What the attributes on it imply is in its contract too, as the collector reads it.
+            foreach (ImpliedResponseAttributes::of(new ReflectionClass($className), $method) as ['response' => $response]) {
+                $declaredResponses[] = $response;
+            }
+            $declaredResponses = array_values(array_unique($declaredResponses));
         }
 
         return new InspectedApiMethod(
