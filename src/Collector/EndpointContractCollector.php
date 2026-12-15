@@ -430,6 +430,7 @@ final class EndpointContractCollector
                     header: $argument->header,
                     description: $argument->description,
                     required: !$parameter->allowsNull() && !$parameter->isDefaultValueAvailable(),
+                    format: $argument->format,
                 );
             }
         }
