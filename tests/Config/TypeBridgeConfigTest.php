@@ -341,6 +341,11 @@ PHP);
 
         self::assertEquals([new McpHeaderArgument(Account::class, 'account_id', 'X-Account', 'The account to act on.')], $config->mcpHeaderArguments);
         self::assertSame([], TypeBridgeConfig::fromArray([])->mcpHeaderArguments);
+
+        $config = TypeBridgeConfig::fromArray(['mcpHeaderArguments' => [
+            Account::class => ['name' => 'account_id', 'header' => 'X-Account', 'description' => 'The account to act on.', 'format' => 'uuid'],
+        ]]);
+        self::assertSame('uuid', $config->mcpHeaderArguments[0]->format);
     }
 
     /**
@@ -351,10 +356,11 @@ PHP);
         $account = ['name' => 'account_id', 'header' => 'X-Account', 'description' => 'The account.'];
 
         yield 'a class that does not exist' => [['App\\Missing' => $account], 'keyed by a class that does not exist: "App\\Missing"'];
-        yield 'a key it does not take' => [[Account::class => [...$account, 'required' => true]], 'takes `name`, `header` and `description`, and nothing else'];
+        yield 'a key it does not take' => [[Account::class => [...$account, 'required' => true]], 'takes `name`, `header`, `description` and `format`, and nothing else'];
         yield 'a name no argument has' => [[Account::class => [...$account, 'name' => 'account id']], '.name" must be the tool argument\'s name'];
         yield 'a header no request has' => [[Account::class => [...$account, 'header' => 'X Account']], '.header" must be an HTTP header\'s name'];
         yield 'no description' => [[Account::class => [...$account, 'description' => ' ']], '.description" must say what the argument is'];
+        yield 'a format that is no name' => [[Account::class => [...$account, 'format' => '/^[0-9a-f-]+$/']], '.format" must be a JSON Schema string format'];
         yield 'one name for two classes' => [[Account::class => $account, TeamAccount::class => [...$account, 'header' => 'X-Team']], 'names the argument "account_id" for both'];
         yield 'one header for two classes' => [[Account::class => $account, TeamAccount::class => [...$account, 'name' => 'team_id', 'header' => 'x-account']], 'in the header "x-account"'];
         yield 'not a map' => ['X-Account', 'must map a controller argument\'s class'];

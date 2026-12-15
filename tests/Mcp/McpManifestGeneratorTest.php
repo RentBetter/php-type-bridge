@@ -296,6 +296,16 @@ final class McpManifestGeneratorTest extends TestCase
         self::assertArrayNotHasKey('query', $tools['ShowNote']);
     }
 
+    public function testAHeaderArgumentsFormatIsPublishedWithIt(): void
+    {
+        $tools = $this->headerTools([Account::class => [...self::ACCOUNT_ARGUMENT, 'format' => 'uuid']]);
+
+        self::assertSame(
+            ['type' => 'string', 'format' => 'uuid', 'description' => 'The account to act on.'],
+            $tools['ShowNote']['inputSchema']['properties']['account_id'] ?? null,
+        );
+    }
+
     public function testAMethodThatCanGoWithoutTheRecordTakesItsArgumentOptionally(): void
     {
         $tools = $this->headerTools([Account::class => self::ACCOUNT_ARGUMENT]);

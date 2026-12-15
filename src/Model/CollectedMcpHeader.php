@@ -15,5 +15,6 @@ final readonly class CollectedMcpHeader
         public string $header,
         public string $description,
         public bool $required,
+        public ?string $format = null,
     ) {}
 }

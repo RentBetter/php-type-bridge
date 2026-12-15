@@ -318,7 +318,11 @@ final class McpManifestBuilder
                     $argument->header,
                 ));
             }
-            $headerProperties[$argument->name] = ['type' => 'string', 'description' => $argument->description];
+            $headerProperties[$argument->name] = [
+                'type' => 'string',
+                ...(null === $argument->format ? [] : ['format' => $argument->format]),
+                'description' => $argument->description,
+            ];
             if ($argument->required) {
                 $headerRequired[] = $argument->name;
             }
