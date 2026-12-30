@@ -6,6 +6,7 @@ namespace PTGS\TypeBridge\Support;
 
 use Closure;
 use PTGS\TypeBridge\Contract\ContractFormType;
+use PTGS\TypeBridge\Contract\ProvidesContractOptions;
 use PTGS\TypeBridge\Model\CollectedFormField;
 use PTGS\TypeBridge\Model\FailedBlank;
 use ReflectionAttribute;
@@ -121,14 +122,16 @@ final class FormTypeInspector
         $this->assertContractFormType($formClass);
 
         try {
-            $builder = $this->formFactory->createBuilder($formClass);
+            $options = is_a($formClass, ProvidesContractOptions::class, true) ? $formClass::contractOptions() : [];
+            $builder = $this->formFactory->createBuilder($formClass, options: $options);
         } catch (OptionsException|FormException $exception) {
-            // A form built here gets no options, so one that requires them — a `project` to
-            // scope its entity choices, say — cannot be inspected. That is a fact about the
-            // form worth reporting as such, not an analysis crash: a RuntimeException is what
-            // the validator turns into a finding and the collector into a generation error.
+            // A form built here gets only the options it provides for it, so one that requires
+            // another — a `project` to scope its entity choices, say — cannot be inspected. That is
+            // a fact about the form worth reporting as such, not an analysis crash: a
+            // RuntimeException is what the validator turns into a finding and the collector into a
+            // generation error.
             throw new RuntimeException(\sprintf(
-                'Form "%s" cannot be built for inspection: %s Give the option a default, or keep the form off the contract surface.',
+                'Form "%s" cannot be built for inspection: %s Give the option a default, provide it with ProvidesContractOptions, or keep the form off the contract surface.',
                 $formClass,
                 $exception->getMessage(),
             ), previous: $exception);
@@ -141,6 +144,13 @@ final class FormTypeInspector
         $this->reading = [$key => true];
         try {
             $fields = $this->collectFields($builder, self::rewritesChildren($builder->getFormConfig()), validated: true, blanks: $blanks, required: $builder->getFormConfig()->getRequired());
+        } catch (OptionsException|FormException $exception) {
+            // The same fact about a form it holds, which Symfony builds only as its fields are read
+            throw new RuntimeException(\sprintf(
+                'A field of form "%s" cannot be built for inspection: %s Give the option a default, or pass it where the field is added.',
+                $formClass,
+                $exception->getMessage(),
+            ), previous: $exception);
         } finally {
             $this->reading = [];
         }

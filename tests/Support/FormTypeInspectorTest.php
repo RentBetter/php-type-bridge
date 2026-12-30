@@ -24,6 +24,8 @@ use PTGS\TypeBridge\Tests\Fixture\OwnConstraintFixtures\Notes\Form\OwnConstraint
 use PTGS\TypeBridge\Tests\Fixture\RequiredQueryFixtures\Reports\Form\ReportStatusType;
 use PTGS\TypeBridge\Tests\InvalidFixture\Fixtures\Inspector\Form\NestedBrokenRequestType;
 use PTGS\TypeBridge\Tests\InvalidFixture\Fixtures\Inspector\Form\NonContractRootType;
+use PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Negative\ForgottenEntryOptionRequestType;
+use PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Positive\LimitedTitleRequestType;
 use RuntimeException;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Validator\Constraints\Length;
@@ -121,6 +123,24 @@ final class FormTypeInspectorTest extends TestCase
         $this->expectExceptionMessage('BrokenLeafType');
 
         (new FormTypeInspector())->inspect(NestedBrokenRequestType::class);
+    }
+
+    public function test_a_form_is_built_with_the_options_it_provides(): void
+    {
+        [$title] = (new FormTypeInspector())->inspect(LimitedTitleRequestType::class)['fields'];
+
+        self::assertInstanceOf(Length::class, $title->constraints[0] ?? null);
+        self::assertSame(80, $title->constraints[0]->max);
+    }
+
+    public function test_an_option_a_form_provides_is_still_required_of_the_form_holding_it(): void
+    {
+        // Filled in for a collection's entries too, a form that forgot to pass it to them would read
+        // as sound, and fail on the first request that sends an entry.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('A field of form "' . ForgottenEntryOptionRequestType::class . '" cannot be built');
+
+        (new FormTypeInspector())->inspect(ForgottenEntryOptionRequestType::class);
     }
 
     public function test_it_records_what_a_blank_value_reaches_validation_as(): void

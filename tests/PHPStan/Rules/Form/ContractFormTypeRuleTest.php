@@ -149,15 +149,22 @@ final class ContractFormTypeRuleTest extends RuleTestCase
         ]]);
     }
 
+    public function testAcceptsAFormThatProvidesTheOptionsItRequires(): void
+    {
+        $this->analyse([
+            __DIR__ . '/../../Fixtures/Form/Positive/LimitedTitleRequestType.php',
+        ], []);
+    }
+
     public function testReportsAFormThatCannotBeBuiltWithoutOptions(): void
     {
-        // Inspection builds the form with no options. One that requires an option — a
-        // `project` to scope its choices, say — is a finding to act on, not an analysis crash
-        // that hides every other result behind "Result is incomplete".
+        // One that requires an option it doesn't provide — a `project` to scope its choices, say —
+        // is a finding to act on, not an analysis crash that hides every other result behind
+        // "Result is incomplete".
         $this->analyse([
             __DIR__ . '/../../Fixtures/Form/Negative/RequiresOptionRequestType.php',
         ], [[
-            'Form "PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Negative\RequiresOptionRequestType" cannot be built for inspection: An error has occurred resolving the options of the form "PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Negative\RequiresOptionRequestType": The required option "project" is missing. Give the option a default, or keep the form off the contract surface.',
+            'Form "PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Negative\RequiresOptionRequestType" cannot be built for inspection: An error has occurred resolving the options of the form "PTGS\TypeBridge\Tests\PHPStan\Fixtures\Form\Negative\RequiresOptionRequestType": The required option "project" is missing. Give the option a default, provide it with ProvidesContractOptions, or keep the form off the contract surface.',
             20,
         ]]);
     }

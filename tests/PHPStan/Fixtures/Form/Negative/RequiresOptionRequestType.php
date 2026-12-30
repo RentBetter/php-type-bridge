@@ -12,8 +12,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * A contract form that cannot be built without an option — the shape of a form that scopes
- * its choices to an entity handed in at processForm() time. Inspection builds forms with no
- * options, so this one must be reported as un-inspectable, not crash the analysis.
+ * its choices to an entity handed in at processForm() time. It doesn't provide one for
+ * inspection, so it must be reported as un-inspectable, not crash the analysis.
  *
  * @implements ContractFormType<OtherRequestData>
  */
